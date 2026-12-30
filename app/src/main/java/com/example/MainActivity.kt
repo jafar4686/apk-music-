@@ -28,7 +28,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Badge
@@ -63,6 +62,7 @@ import com.example.ui.components.AddSongDialog
 import com.example.ui.components.FullPlayerModal
 import com.example.ui.components.MiniPlayerBar
 import com.example.ui.screens.DownloadsScreen
+import com.example.ui.screens.RoomsScreen
 import com.example.ui.screens.SettingsScreen
 import com.example.ui.screens.SongsScreen
 import com.example.ui.screens.SplashScreen
@@ -237,6 +237,8 @@ fun MainScreenContent(
     val showAddSongDialog by viewModel.showAddSongDialog.collectAsStateWithLifecycle()
     val sharedUrlDraft by viewModel.sharedUrlDraft.collectAsStateWithLifecycle()
     val snackMessage by viewModel.snackMessage.collectAsStateWithLifecycle()
+    val activeRoomCode by viewModel.activeRoomCode.collectAsStateWithLifecycle()
+    val positionState by viewModel.positionState.collectAsStateWithLifecycle()
 
     val snackbarHostState = remember { SnackbarHostState() }
 
@@ -250,7 +252,10 @@ fun MainScreenContent(
     BackHandler(enabled = playbackState.isFullPlayerVisible) {
         viewModel.setFullPlayerVisible(false)
     }
-    BackHandler(enabled = !playbackState.isFullPlayerVisible && currentScreen != AppScreen.SONGS) {
+    BackHandler(enabled = !playbackState.isFullPlayerVisible && (currentScreen == AppScreen.DOWNLOADS || currentScreen == AppScreen.ROOMS)) {
+        viewModel.navigateTo(AppScreen.SETTINGS)
+    }
+    BackHandler(enabled = !playbackState.isFullPlayerVisible && currentScreen == AppScreen.SETTINGS) {
         viewModel.navigateTo(AppScreen.SONGS)
     }
 
@@ -300,8 +305,10 @@ fun MainScreenContent(
                         )
 
                         NavigationBarItem(
-                            selected = currentScreen == AppScreen.DOWNLOADS,
-                            onClick = { viewModel.navigateTo(AppScreen.DOWNLOADS) },
+                            selected = currentScreen == AppScreen.SETTINGS ||
+                                currentScreen == AppScreen.DOWNLOADS ||
+                                currentScreen == AppScreen.ROOMS,
+                            onClick = { viewModel.navigateTo(AppScreen.SETTINGS) },
                             icon = {
                                 BadgedBox(
                                     badge = {
@@ -316,30 +323,10 @@ fun MainScreenContent(
                                     }
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Default.Download,
-                                        contentDescription = "Downloads"
+                                        imageVector = Icons.Default.Settings,
+                                        contentDescription = "Settings"
                                     )
                                 }
-                            },
-                            label = { Text(text = "Downloads", fontWeight = FontWeight.Bold) },
-                            colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = PlusBlue,
-                                selectedTextColor = PlusBlue,
-                                indicatorColor = PlusBlue.copy(alpha = 0.14f),
-                                unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
-                            ),
-                            modifier = Modifier.testTag("nav_downloads_button")
-                        )
-
-                        NavigationBarItem(
-                            selected = currentScreen == AppScreen.SETTINGS,
-                            onClick = { viewModel.navigateTo(AppScreen.SETTINGS) },
-                            icon = {
-                                Icon(
-                                    imageVector = Icons.Default.Settings,
-                                    contentDescription = "Settings"
-                                )
                             },
                             label = { Text(text = "Settings", fontWeight = FontWeight.Bold) },
                             colors = NavigationBarItemDefaults.colors(
@@ -395,7 +382,22 @@ fun MainScreenContent(
                         onPlayDownloaded = { viewModel.playDownloadedTask(it) },
                         onPauseAll = { viewModel.pauseAllDownloads() },
                         onResumeAll = { viewModel.resumeAllDownloads() },
-                        onClearCompleted = { viewModel.clearCompletedDownloads() }
+                        onClearCompleted = { viewModel.clearCompletedDownloads() },
+                        onBack = { viewModel.navigateTo(AppScreen.SETTINGS) }
+                    )
+                }
+
+                AppScreen.ROOMS -> {
+                    RoomsScreen(
+                        currentTrack = playbackState.currentTrack,
+                        isPlaying = playbackState.isPlaying,
+                        currentPositionMs = positionState.currentPositionMs,
+                        onBack = { viewModel.navigateTo(AppScreen.SETTINGS) },
+                        onRoomMessage = { viewModel.showMessage(it) },
+                        onActiveRoomChanged = { viewModel.setActiveRoomCode(it?.roomCode) },
+                        onSyncRemotePlayback = { room, forcePlay ->
+                            viewModel.syncRemoteRoomPlayback(room, forcePlay)
+                        }
                     )
                 }
 
@@ -404,10 +406,14 @@ fun MainScreenContent(
                         isDarkMode = isDarkMode,
                         autoPlayNext = soundSettings.autoPlayNext,
                         downloadPreferences = downloadPreferences,
+                        downloadSummary = downloadSummary,
+                        activeRoomCode = activeRoomCode,
                         updateRepoSlug = updateRepoSlug,
                         updateState = updateState,
                         totalPlayCount = totalPlayCount,
                         tracks = tracks,
+                        onOpenDownloads = { viewModel.navigateTo(AppScreen.DOWNLOADS) },
+                        onOpenRooms = { viewModel.navigateTo(AppScreen.ROOMS) },
                         onToggleDarkMode = { viewModel.setDarkMode(it) },
                         onToggleAutoPlayNext = { viewModel.setAutoPlayNext(it) },
                         onSetWifiOnly = { viewModel.setWifiOnlyDownloads(it) },

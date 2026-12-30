@@ -1,0 +1,88 @@
+{
+  "entities": {
+    "ListeningRoom": {
+      "title": "ListeningRoom",
+      "description": "Real-time multi-device synchronized music listening room identified by a 6-character uppercase room code.",
+      "type": "object",
+      "properties": {
+        "roomCode": {
+          "type": "string",
+          "description": "Unique 6-character uppercase alphanumeric code matching the document ID."
+        },
+        "roomName": {
+          "type": "string",
+          "description": "Human-friendly room name (2-40 characters)."
+        },
+        "hostUid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the room creator and playback controller."
+        },
+        "hostName": {
+          "type": "string",
+          "description": "Display name of the host (non-PII, 1-40 characters)."
+        },
+        "memberUids": {
+          "type": "array",
+          "description": "Bounded list (1-25) of Firebase Auth UIDs currently in the room."
+        },
+        "currentTrackTitle": {
+          "type": "string",
+          "description": "Title of the currently synced song (0-120 characters)."
+        },
+        "currentTrackArtist": {
+          "type": "string",
+          "description": "Artist of the currently synced song (0-80 characters)."
+        },
+        "currentTrackUrl": {
+          "type": "string",
+          "description": "Optional direct https/http audio stream URL for cross-device playback (0-1000 characters)."
+        },
+        "playing": {
+          "type": "boolean",
+          "description": "Whether playback is currently active in the room."
+        },
+        "positionMs": {
+          "type": "integer",
+          "description": "Synced playback position in milliseconds (0-86400000)."
+        },
+        "trackChangedAtMs": {
+          "type": "integer",
+          "description": "Host epoch timestamp in milliseconds when playback state was last changed."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written with FieldValue.serverTimestamp() when the room is created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written with FieldValue.serverTimestamp() on every room update."
+        }
+      },
+      "required": [
+        "roomCode",
+        "roomName",
+        "hostUid",
+        "hostName",
+        "memberUids",
+        "currentTrackTitle",
+        "currentTrackArtist",
+        "currentTrackUrl",
+        "playing",
+        "positionMs",
+        "trackChangedAtMs",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/rooms/{roomId}": {
+      "schema": {
+        "$ref": "#/entities/ListeningRoom"
+      },
+      "description": "Top-level collection of online listening rooms keyed by 6-character roomCode."
+    }
+  }
+}

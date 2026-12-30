@@ -8,6 +8,7 @@ import com.example.AppContainer
 import com.example.model.DownloadPreferences
 import com.example.model.DownloadSummary
 import com.example.model.DownloadTask
+import com.example.model.ListeningRoom
 import com.example.model.PlaybackPositionState
 import com.example.model.PlaybackState
 import com.example.model.SoundSettings
@@ -25,6 +26,7 @@ import kotlinx.coroutines.launch
 enum class AppScreen {
     SONGS,
     DOWNLOADS,
+    ROOMS,
     SETTINGS
 }
 
@@ -72,6 +74,11 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _snackMessage = MutableStateFlow<String?>(null)
     val snackMessage: StateFlow<String?> = _snackMessage.asStateFlow()
+
+    private val _activeRoomCode = MutableStateFlow<String?>(null)
+    val activeRoomCode: StateFlow<String?> = _activeRoomCode.asStateFlow()
+
+    private var lastSyncedRoomKey: String = ""
 
     init {
         playbackManager.setPlaybackSpeed(repository.playbackSpeed.value)
@@ -300,6 +307,62 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
 
     fun clearSnackMessage() {
         _snackMessage.value = null
+    }
+
+    fun showMessage(message: String) {
+        _snackMessage.value = message
+    }
+
+    fun setActiveRoomCode(code: String?) {
+        _activeRoomCode.value = code
+        if (code == null) {
+            lastSyncedRoomKey = ""
+        }
+    }
+
+    fun syncRemoteRoomPlayback(room: ListeningRoom, forcePlay: Boolean) {
+        if (!room.hasPlayableStream) {
+            if (forcePlay) {
+                _snackMessage.value = "Host did not attach a stream URL yet"
+            }
+            return
+        }
+        val syncKey = "${room.roomCode}|${room.currentTrackUrl}|${room.playing}|${room.trackChangedAtMs}"
+        if (!forcePlay && syncKey == lastSyncedRoomKey) return
+        lastSyncedRoomKey = syncKey
+
+        val streamTrackId = "room_stream_${room.roomCode}_${room.currentTrackUrl.hashCode()}"
+        val current = playbackState.value.currentTrack
+        val sameStream = current?.id == streamTrackId && current.uriString == room.currentTrackUrl
+
+        if (!sameStream && (room.playing || forcePlay)) {
+            val remoteTrack = Track(
+                id = streamTrackId,
+                title = room.currentTrackTitle.ifBlank { "Room Stream" },
+                artist = room.currentTrackArtist.ifBlank { room.roomName },
+                album = "Room ${room.roomCode}",
+                uriString = room.currentTrackUrl,
+                durationMs = 180000L
+            )
+            playTrack(remoteTrack, listOf(remoteTrack))
+            if (room.positionMs > 1500L) {
+                seekTo(room.positionMs)
+            }
+            return
+        }
+
+        if (sameStream) {
+            val localPlaying = playbackState.value.isPlaying
+            if ((room.playing || forcePlay) && !localPlaying) {
+                playbackManager.togglePlayPause()
+            } else if (!room.playing && !forcePlay && localPlaying) {
+                playbackManager.togglePlayPause()
+            }
+            val drift = kotlin.math.abs(positionState.value.currentPositionMs - room.positionMs)
+            if (drift > 4000L && room.positionMs >= 0L) {
+                seekTo(room.positionMs)
+            }
+        }
     }
 
     override fun onCleared() {

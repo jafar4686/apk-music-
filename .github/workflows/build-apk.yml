@@ -42,6 +42,7 @@ jobs:
             -alias androiddebugkey \
             -keypass android \
             -keyalg RSA \
+            -sigalg SHA256withRSA \
             -keysize 2048 \
             -validity 10000 \
             -dname "CN=Android Debug,O=Android,C=US"
@@ -58,7 +59,7 @@ jobs:
       id: version
       run: |
         VERSION=$(grep -m1 'versionName' app/build.gradle.kts | sed -E 's/.*"([^"]+)".*/\1/')
-        if [ -z "$VERSION" ]; then VERSION="4.9.0"; fi
+        if [ -z "$VERSION" ]; then VERSION="5.0.0"; fi
         echo "version=$VERSION" >> "$GITHUB_OUTPUT"
         cp app/build/outputs/apk/debug/app-debug.apk "ASD-MUSIC-v${VERSION}.apk"
 
@@ -76,10 +77,10 @@ jobs:
         files: ASD-MUSIC-v${{ steps.version.outputs.version }}.apk
         body: |
           ### ASD MUSIC v${{ steps.version.outputs.version }}
-          - Added Instagram link downloads & direct Share-to-ASD support (with optional custom extractor API in Settings)
-          - Multi-segment parallel HTTP downloader (up to 4 chunks per file + up to 3 simultaneous songs)
-          - Persistent resumable background download service with live notification & auto-resume on reconnect
-          - Dedicated Downloads tab with live speed, ETA, filters, pause/resume/retry & batch queue controls
-          - 120 Hz display refresh mode & isolated playback progress state for smoother, lag-free rendering
-          - Restored Android 14+ foreground service, audio & notification permissions
+          - Brand-new package ID (`com.aistudio.asdmusic.v5rmxp`) so it installs cleanly without package conflicts
+          - Restored the classic v4.8 2-tab bottom navigation (`Sound` | `Settings`)
+          - Moved **Downloads** into Settings as a standalone screen with live badge & back navigation
+          - Restored **Online Listening Rooms** across multiple devices over the internet with 6-character room codes & real-time sync
+          - Fresh glowing vinyl v5.0 app icon while keeping the classic in-app look
+          - Instagram link downloads, parallel 4x chunked resumable background downloader, in-app update checker & 120 Hz mode
         generate_release_notes: true

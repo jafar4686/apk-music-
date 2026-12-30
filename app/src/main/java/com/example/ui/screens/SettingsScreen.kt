@@ -24,8 +24,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.DarkMode
+import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Equalizer
+import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.Link
@@ -67,7 +70,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.BuildConfig
 import com.example.R
+import com.example.download.formatSpeed
 import com.example.model.DownloadPreferences
+import com.example.model.DownloadSummary
 import com.example.model.Track
 import com.example.ui.components.AppUpdatesCard
 import com.example.ui.theme.AmberAccent
@@ -82,10 +87,14 @@ fun SettingsScreen(
     isDarkMode: Boolean,
     autoPlayNext: Boolean,
     downloadPreferences: DownloadPreferences,
+    downloadSummary: DownloadSummary,
+    activeRoomCode: String?,
     updateRepoSlug: String,
     updateState: AppUpdateUiState,
     totalPlayCount: Int,
     tracks: List<Track>,
+    onOpenDownloads: () -> Unit,
+    onOpenRooms: () -> Unit,
     onToggleDarkMode: (Boolean) -> Unit,
     onToggleAutoPlayNext: (Boolean) -> Unit,
     onSetWifiOnly: (Boolean) -> Unit,
@@ -133,11 +142,63 @@ fun SettingsScreen(
                         color = PlusBlue.copy(alpha = 0.14f)
                     ) {
                         Text(
-                            text = "v4.9.0",
+                            text = "v${BuildConfig.VERSION_NAME}",
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.Bold,
                             color = PlusBlue,
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+                        )
+                    }
+                }
+            }
+
+            // Quick Access Menu: Standalone Downloads & Online Listening Rooms
+            item(key = "quick_access_card") {
+                Card(
+                    shape = RoundedCornerShape(20.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    border = BorderStroke(1.dp, PlusBlue.copy(alpha = 0.35f))
+                ) {
+                    Column {
+                        SettingsNavRow(
+                            icon = Icons.Rounded.Download,
+                            iconTint = CyanAccent,
+                            title = stringResource(R.string.tab_downloads),
+                            subtitle = if (downloadSummary.activeCount > 0) {
+                                "${downloadSummary.activeCount} active • ${formatSpeed(downloadSummary.combinedSpeedBytesPerSec)}"
+                            } else if (downloadSummary.badgeCount > 0) {
+                                "${downloadSummary.badgeCount} waiting in queue"
+                            } else {
+                                "Open Instagram & parallel download queue"
+                            },
+                            badgeText = if (downloadSummary.badgeCount > 0) {
+                                downloadSummary.badgeCount.coerceAtMost(99).toString()
+                            } else {
+                                null
+                            },
+                            badgeColor = PlusBlue,
+                            onClick = onOpenDownloads,
+                            testTag = "settings_open_downloads_row"
+                        )
+
+                        HorizontalDivider(
+                            color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f),
+                            modifier = Modifier.padding(horizontal = 16.dp)
+                        )
+
+                        SettingsNavRow(
+                            icon = Icons.Rounded.Groups,
+                            iconTint = EmeraldAccent,
+                            title = stringResource(R.string.rooms_section),
+                            subtitle = if (!activeRoomCode.isNullOrBlank()) {
+                                "Connected to room $activeRoomCode • Tap to open"
+                            } else {
+                                "Create or join a room online with a 6-digit code"
+                            },
+                            badgeText = activeRoomCode,
+                            badgeColor = EmeraldAccent,
+                            onClick = onOpenRooms,
+                            testTag = "settings_open_rooms_row"
                         )
                     }
                 }
@@ -487,12 +548,12 @@ fun SettingsScreen(
                         }
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(
-                                text = "Update v4.9.0",
+                                text = "Update v${BuildConfig.VERSION_NAME}",
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.ExtraBold
                             )
                             Text(
-                                text = "• Added Instagram link downloads & Share-to-ASD intent\n• Parallel multi-segment engine (up to 4x chunks + 3 songs at once)\n• Persistent background downloads that auto-resume on reconnect\n• New live Downloads tab with speed, ETA & bulk controls\n• 120 Hz display mode & isolated progress rendering to prevent lag",
+                                text = "• Brand-new package ID for clean installation without conflicts\n• Classic v4.8 2-tab layout (Sound & Settings) restored\n• Standalone Downloads menu moved cleanly inside Settings\n• Multi-device Online Listening Rooms with 6-character codes\n• Fresh v5.0 glowing vinyl icon & 120 Hz smooth rendering",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -500,6 +561,86 @@ fun SettingsScreen(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun SettingsNavRow(
+    icon: ImageVector,
+    iconTint: Color,
+    title: String,
+    subtitle: String,
+    badgeText: String?,
+    badgeColor: Color,
+    onClick: () -> Unit,
+    testTag: String
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 14.dp)
+            .testTag(testTag),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.weight(1f)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(42.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(iconTint.copy(alpha = 0.16f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = iconTint
+                )
+            }
+            Column {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            if (!badgeText.isNullOrBlank()) {
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = badgeColor.copy(alpha = 0.16f)
+                ) {
+                    Text(
+                        text = badgeText,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = badgeColor,
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                    )
+                }
+            }
+            Icon(
+                imageVector = Icons.Rounded.ChevronRight,
+                contentDescription = "Open $title",
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
     }
 }
