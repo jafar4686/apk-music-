@@ -31,6 +31,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.BuildConfig
 import com.example.R
 import com.example.ui.theme.PlusBlue
 import kotlinx.coroutines.delay
@@ -82,7 +83,7 @@ fun SplashScreen(
                 color = PlusBlue.copy(alpha = 0.14f)
             ) {
                 Text(
-                    text = "v4.8.0",
+                    text = "v${BuildConfig.VERSION_NAME}",
                     style = MaterialTheme.typography.labelLarge,
                     color = PlusBlue,
                     fontWeight = FontWeight.Bold,
