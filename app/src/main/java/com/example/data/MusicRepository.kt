@@ -395,6 +395,6 @@ class MusicRepository(context: Context) {
         private const val KEY_AUTO_PLAY_NEXT = "auto_play_next"
         private const val KEY_CUSTOM_TRACKS = "custom_tracks_json"
         private const val KEY_UPDATE_REPO_SLUG = "update_repo_slug"
-        private const val DEFAULT_UPDATE_REPO_SLUG = "jafar4686/musicftt"
+        private const val DEFAULT_UPDATE_REPO_SLUG = "jafar4686/apk-music-"
     }
 }

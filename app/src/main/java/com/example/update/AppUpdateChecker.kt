@@ -47,7 +47,7 @@ class AppUpdateChecker {
     ): AppUpdateUiState = withContext(Dispatchers.IO) {
         val repoSlug = normalizeRepoSlug(rawRepoInput)
             ?: return@withContext AppUpdateUiState.Error(
-                "Invalid repository format. Use owner/repo (for example: jafar4686/musicftt)."
+                "Invalid repository format. Use owner/repo (for example: jafar4686/apk-music-)."
             )
 
         val apiUrl = "https://api.github.com/repos/$repoSlug/releases/latest"
@@ -134,7 +134,7 @@ class AppUpdateChecker {
     }
 
     companion object {
-        const val DEFAULT_REPO_SLUG = "jafar4686/musicftt"
+        const val DEFAULT_REPO_SLUG = "jafar4686/apk-music-"
 
         private val SLUG_REGEX = Regex("^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
 
