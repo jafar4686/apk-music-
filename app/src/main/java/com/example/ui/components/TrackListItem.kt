@@ -21,6 +21,8 @@ import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.PlaylistAdd
+import androidx.compose.material.icons.rounded.PlaylistRemove
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -59,6 +61,8 @@ fun TrackListItem(
     onPlayPauseClick: () -> Unit,
     onToggleFavorite: () -> Unit,
     onEditClick: () -> Unit,
+    onAddToPlaylistClick: (() -> Unit)? = null,
+    onRemoveFromPlaylistClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val extra = LocalAppThemeExtra.current
@@ -279,6 +283,46 @@ fun TrackListItem(
                             onToggleFavorite()
                         }
                     )
+                    if (onAddToPlaylistClick != null) {
+                        DropdownMenuItem(
+                            text = { Text("Add to Folder", fontWeight = FontWeight.SemiBold) },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Rounded.PlaylistAdd,
+                                    contentDescription = null,
+                                    tint = primary
+                                )
+                            },
+                            onClick = {
+                                menuExpanded = false
+                                onAddToPlaylistClick()
+                            },
+                            modifier = Modifier.testTag("add_to_folder_btn_${track.id}")
+                        )
+                    }
+                    if (onRemoveFromPlaylistClick != null) {
+                        DropdownMenuItem(
+                            text = {
+                                Text(
+                                    text = "Remove from Folder",
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = extra.dangerColor
+                                )
+                            },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Rounded.PlaylistRemove,
+                                    contentDescription = null,
+                                    tint = extra.dangerColor
+                                )
+                            },
+                            onClick = {
+                                menuExpanded = false
+                                onRemoveFromPlaylistClick()
+                            },
+                            modifier = Modifier.testTag("remove_from_folder_btn_${track.id}")
+                        )
+                    }
                 }
             }
         }

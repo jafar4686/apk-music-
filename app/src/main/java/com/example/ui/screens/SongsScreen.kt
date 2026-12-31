@@ -34,13 +34,16 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AddLink
 import androidx.compose.material.icons.rounded.AudioFile
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.CreateNewFolder
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Equalizer
 import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
@@ -78,6 +81,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.example.R
+import com.example.model.MusicPlaylist
 import com.example.model.Track
 import com.example.model.TrackFilter
 import com.example.ui.components.AnimatedEqualizerBars
@@ -91,6 +95,7 @@ import com.example.ui.theme.LocalAppThemeExtra
 @Composable
 fun SongsScreen(
     tracks: List<Track>,
+    playlists: List<MusicPlaylist>,
     currentTrack: Track?,
     isPlaying: Boolean,
     isStopped: Boolean,
@@ -102,6 +107,9 @@ fun SongsScreen(
     onToggleUltraLite: () -> Unit,
     onOpenSpeedWheel: () -> Unit,
     onEditTrack: (Track) -> Unit,
+    onOpenPlaylist: (String) -> Unit,
+    onCreatePlaylist: () -> Unit,
+    onAddToPlaylistClick: (Track) -> Unit,
     onRequestPermissions: () -> Unit,
     onPlayTrack: (Track, List<Track>) -> Unit,
     onTogglePlayPause: () -> Unit,
@@ -562,6 +570,73 @@ fun SongsScreen(
                 }
             }
 
+            // 4b. Folders & Playlists horizontal strip
+            item(key = "playlists_heading") {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 4.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Folders & Playlists",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = primary.copy(alpha = 0.14f),
+                        modifier = Modifier
+                            .height(48.dp)
+                            .clip(RoundedCornerShape(50))
+                            .clickable(onClick = onCreatePlaylist)
+                            .testTag("new_folder_header_button")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Add,
+                                contentDescription = "Create new folder",
+                                tint = primary,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Text(
+                                text = "New",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = primary
+                            )
+                        }
+                    }
+                }
+            }
+
+            item(key = "playlists_strip") {
+                LazyRow(
+                    modifier = Modifier.padding(bottom = 7.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    contentPadding = PaddingValues(end = 4.dp)
+                ) {
+                    item(key = "new_folder_tile") {
+                        NewFolderCard(onClick = onCreatePlaylist)
+                    }
+                    items(
+                        items = playlists,
+                        key = { "pl_${it.id}" },
+                        contentType = { "playlist_folder" }
+                    ) { playlist ->
+                        PlaylistFolderCard(
+                            playlist = playlist,
+                            onClick = { onOpenPlaylist(playlist.id) }
+                        )
+                    }
+                }
+            }
+
             // Permission Banner (if needed)
             if (!hasPermissions) {
                 item(key = "scan_prompt") {
@@ -759,7 +834,8 @@ fun SongsScreen(
                             if (isCurrent) onTogglePlayPause() else onPlayTrack(track, filteredTracks)
                         },
                         onToggleFavorite = { onToggleFavorite(track.id) },
-                        onEditClick = { onEditTrack(track) }
+                        onEditClick = { onEditTrack(track) },
+                        onAddToPlaylistClick = { onAddToPlaylistClick(track) }
                     )
                 }
             }
@@ -953,3 +1029,113 @@ private fun LibraryFilterPill(
         )
     }
 }
+
+@Composable
+private fun NewFolderCard(onClick: () -> Unit) {
+    val primary = MaterialTheme.colorScheme.primary
+    val extra = LocalAppThemeExtra.current
+    val border = remember(primary) { BorderStroke(1.dp, primary.copy(alpha = 0.4f)) }
+    Surface(
+        shape = RoundedCornerShape(20.dp),
+        color = extra.glassSurfaceStrong,
+        border = border,
+        modifier = Modifier
+            .width(126.dp)
+            .height(68.dp)
+            .clip(RoundedCornerShape(20.dp))
+            .clickable(onClick = onClick)
+            .testTag("new_folder_card")
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(9.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(primary.copy(alpha = 0.16f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.CreateNewFolder,
+                    contentDescription = "New Folder",
+                    tint = primary,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+            Text(
+                text = "New\nFolder",
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.ExtraBold,
+                color = primary,
+                lineHeight = 16.sp
+            )
+        }
+    }
+}
+
+@Composable
+private fun PlaylistFolderCard(
+    playlist: MusicPlaylist,
+    onClick: () -> Unit
+) {
+    val primary = MaterialTheme.colorScheme.primary
+    val extra = LocalAppThemeExtra.current
+    val outline = MaterialTheme.colorScheme.outline
+    val border = remember(outline) { BorderStroke(1.dp, outline.copy(alpha = 0.45f)) }
+    Surface(
+        shape = RoundedCornerShape(20.dp),
+        color = extra.glassSurfaceStrong,
+        border = border,
+        modifier = Modifier
+            .width(156.dp)
+            .height(68.dp)
+            .clip(RoundedCornerShape(20.dp))
+            .clickable(onClick = onClick)
+            .testTag("playlist_card_${playlist.id}")
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(primary.copy(alpha = 0.14f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Folder,
+                    contentDescription = playlist.name,
+                    tint = primary,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = playlist.name,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.ExtraBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                val count = playlist.trackIds.size
+                Text(
+                    text = "$count ${if (count == 1) "song" else "songs"}",
+                    style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1
+                )
+            }
+        }
+    }
+}
+

@@ -51,14 +51,19 @@ import com.example.service.MusicDownloadService
 import com.example.ui.AppScreen
 import com.example.ui.MusicViewModel
 import com.example.ui.components.AddSongDialog
+import com.example.ui.components.AddToPlaylistModal
+import com.example.ui.components.CreatePlaylistModal
 import com.example.ui.components.EditTrackModal
 import com.example.ui.components.FullPlayerModal
+import com.example.ui.components.LyricsEditorModal
 import com.example.ui.components.MiniPlayerBar
+import com.example.ui.components.PickTracksForPlaylistModal
 import com.example.ui.components.SpeedWheelModal
 import com.example.ui.components.TelegramFloatingNavBar
 import com.example.ui.components.ThemeAtmosphereBackdrop
 import com.example.ui.components.TopDownloadBanner
 import com.example.ui.screens.DownloadsScreen
+import com.example.ui.screens.PlaylistsScreen
 import com.example.ui.screens.SettingsScreen
 import com.example.ui.screens.SongsScreen
 import com.example.ui.screens.SplashScreen
@@ -230,6 +235,7 @@ class MainActivity : ComponentActivity() {
 
 private fun screenRank(screen: AppScreen): Int = when (screen) {
     AppScreen.SONGS -> 0
+    AppScreen.PLAYLISTS -> 1
     AppScreen.SETTINGS -> 1
     AppScreen.THEMES -> 2
     AppScreen.DOWNLOADS -> 2
@@ -248,6 +254,14 @@ fun MainScreenContent(
     val soundSettings by viewModel.soundSettings.collectAsStateWithLifecycle()
     val currentScreen by viewModel.currentScreen.collectAsStateWithLifecycle()
     val tracks by viewModel.tracks.collectAsStateWithLifecycle()
+    val playlists by viewModel.playlists.collectAsStateWithLifecycle()
+    val trackLyrics by viewModel.trackLyrics.collectAsStateWithLifecycle()
+    val selectedPlaylistId by viewModel.selectedPlaylistId.collectAsStateWithLifecycle()
+    val playlistModalTrack by viewModel.playlistModalTrack.collectAsStateWithLifecycle()
+    val showCreatePlaylistModal by viewModel.showCreatePlaylistModal.collectAsStateWithLifecycle()
+    val renamingPlaylist by viewModel.renamingPlaylist.collectAsStateWithLifecycle()
+    val showPickTracksModal by viewModel.showPickTracksModal.collectAsStateWithLifecycle()
+    val editingLyricsTrack by viewModel.editingLyricsTrack.collectAsStateWithLifecycle()
     val favoriteTrackIds by viewModel.favoriteTrackIds.collectAsStateWithLifecycle()
     val totalPlayCount by viewModel.totalPlayCount.collectAsStateWithLifecycle()
     val downloadTasks by viewModel.downloadTasks.collectAsStateWithLifecycle()
@@ -263,6 +277,13 @@ fun MainScreenContent(
     val sharedUrlDraft by viewModel.sharedUrlDraft.collectAsStateWithLifecycle()
     val snackMessage by viewModel.snackMessage.collectAsStateWithLifecycle()
     val topBanner by viewModel.topBanner.collectAsStateWithLifecycle()
+
+    val selectedPlaylist = remember(playlists, selectedPlaylistId) {
+        playlists.firstOrNull { it.id == selectedPlaylistId }
+    }
+    val hasOverlayModal = showSpeedWheel || editingTrack != null || showAddSongDialog ||
+        editingLyricsTrack != null || playlistModalTrack != null ||
+        showCreatePlaylistModal || showPickTracksModal
 
     val snackbarHostState = remember { SnackbarHostState() }
 
@@ -288,26 +309,35 @@ fun MainScreenContent(
         }
     }
 
-    BackHandler(enabled = showSpeedWheel || editingTrack != null || showAddSongDialog) {
+    BackHandler(enabled = hasOverlayModal) {
         when {
+            editingLyricsTrack != null -> viewModel.closeEditLyricsModal()
+            playlistModalTrack != null -> viewModel.closeAddToPlaylistModal()
+            showCreatePlaylistModal -> viewModel.closeCreatePlaylistModal()
+            showPickTracksModal -> viewModel.closePickTracksModal()
             showSpeedWheel -> viewModel.closeSpeedWheel()
             editingTrack != null -> viewModel.closeEditTrack()
             showAddSongDialog -> viewModel.closeAddSongDialog()
         }
     }
-    BackHandler(enabled = !showSpeedWheel && editingTrack == null && !showAddSongDialog && playbackState.isFullPlayerVisible) {
+    BackHandler(enabled = !hasOverlayModal && playbackState.isFullPlayerVisible) {
         viewModel.setFullPlayerVisible(false)
     }
     BackHandler(
-        enabled = !showSpeedWheel && editingTrack == null && !showAddSongDialog &&
-            !playbackState.isFullPlayerVisible &&
+        enabled = !hasOverlayModal && !playbackState.isFullPlayerVisible &&
+            currentScreen == AppScreen.PLAYLISTS
+    ) {
+        viewModel.navigateTo(AppScreen.SONGS)
+    }
+    BackHandler(
+        enabled = !hasOverlayModal && !playbackState.isFullPlayerVisible &&
             (currentScreen == AppScreen.DOWNLOADS || currentScreen == AppScreen.THEMES)
     ) {
         viewModel.navigateTo(AppScreen.SETTINGS)
     }
     BackHandler(
-        enabled = !showSpeedWheel && editingTrack == null && !showAddSongDialog &&
-            !playbackState.isFullPlayerVisible && currentScreen == AppScreen.SETTINGS
+        enabled = !hasOverlayModal && !playbackState.isFullPlayerVisible &&
+            currentScreen == AppScreen.SETTINGS
     ) {
         viewModel.navigateTo(AppScreen.SONGS)
     }
@@ -338,6 +368,7 @@ fun MainScreenContent(
                 AppScreen.SONGS -> {
                     SongsScreen(
                         tracks = tracks,
+                        playlists = playlists,
                         currentTrack = playbackState.currentTrack,
                         isPlaying = playbackState.isPlaying,
                         isStopped = playbackState.isStopped,
@@ -349,6 +380,9 @@ fun MainScreenContent(
                         onToggleUltraLite = { viewModel.setUltraLiteMode(!ultraLiteMode) },
                         onOpenSpeedWheel = { viewModel.openSpeedWheel() },
                         onEditTrack = { viewModel.openEditTrack(it) },
+                        onOpenPlaylist = { viewModel.openPlaylist(it) },
+                        onCreatePlaylist = { viewModel.openCreatePlaylistModal() },
+                        onAddToPlaylistClick = { viewModel.openAddToPlaylistModal(it) },
                         onRequestPermissions = onRequestPermissions,
                         onPlayTrack = { tr, list ->
                             viewModel.playTrack(tr, list)
@@ -360,6 +394,31 @@ fun MainScreenContent(
                         onOpenAddSong = { viewModel.openAddSongDialog() },
                         onPickAudioUri = { viewModel.addPickedAudio(it) },
                         onImportTxtUri = { viewModel.importTxtLinks(it) }
+                    )
+                }
+
+                AppScreen.PLAYLISTS -> {
+                    PlaylistsScreen(
+                        playlist = selectedPlaylist,
+                        allTracks = tracks,
+                        currentTrack = playbackState.currentTrack,
+                        isPlaying = playbackState.isPlaying,
+                        favoriteTrackIds = favoriteTrackIds,
+                        onBack = { viewModel.navigateTo(AppScreen.SONGS) },
+                        onPlayTrack = { tr, list ->
+                            viewModel.playTrack(tr, list)
+                            viewModel.setFullPlayerVisible(true)
+                        },
+                        onTogglePlayPause = { viewModel.togglePlayPause() },
+                        onToggleFavorite = { viewModel.toggleFavorite(it) },
+                        onEditTrack = { viewModel.openEditTrack(it) },
+                        onAddToPlaylistClick = { viewModel.openAddToPlaylistModal(it) },
+                        onRemoveFromPlaylist = { plId, trId ->
+                            viewModel.removeTrackFromPlaylist(plId, trId)
+                        },
+                        onOpenPickTracks = { viewModel.openPickTracksModal() },
+                        onRenamePlaylist = { viewModel.openRenamePlaylistModal(it) },
+                        onDeletePlaylist = { viewModel.deletePlaylist(it) }
                     )
                 }
 
@@ -462,7 +521,7 @@ fun MainScreenContent(
                 }
 
                 TelegramFloatingNavBar(
-                    isSoundSelected = currentScreen == AppScreen.SONGS,
+                    isSoundSelected = currentScreen == AppScreen.SONGS || currentScreen == AppScreen.PLAYLISTS,
                     downloadBadgeCount = downloadSummary.badgeCount,
                     onSelectSound = { viewModel.navigateTo(AppScreen.SONGS) },
                     onSelectSettings = { viewModel.navigateTo(AppScreen.SETTINGS) }
@@ -510,8 +569,11 @@ fun MainScreenContent(
                     playbackSpeed = soundSettings.playbackSpeed,
                     totalPlayCount = totalPlayCount,
                     isFavorite = isFav,
+                    trackLyrics = trackLyrics[curTrack.id].orEmpty(),
                     onOpenSpeedWheel = { viewModel.openSpeedWheel() },
                     onEditTrack = { viewModel.openEditTrack(curTrack) },
+                    onEditLyrics = { viewModel.openEditLyricsModal(curTrack) },
+                    onAddToPlaylist = { viewModel.openAddToPlaylistModal(curTrack) },
                     onTogglePlayPause = { viewModel.togglePlayPause() },
                     onStop = { viewModel.stopPlayback() },
                     onNext = { viewModel.next() },
@@ -552,5 +614,53 @@ fun MainScreenContent(
                 }
             )
         }
+
+        // Custom Theme-Aware Create / Rename Folder Modal
+        CreatePlaylistModal(
+            visible = showCreatePlaylistModal,
+            initialName = renamingPlaylist?.name.orEmpty(),
+            isRename = renamingPlaylist != null,
+            onConfirm = { name -> viewModel.confirmCreateOrRenamePlaylist(name) },
+            onDismiss = { viewModel.closeCreatePlaylistModal() }
+        )
+
+        // Custom Theme-Aware Add Song to Folder Modal
+        AddToPlaylistModal(
+            track = playlistModalTrack,
+            playlists = playlists,
+            onToggleTrackInPlaylist = { plId, trId ->
+                viewModel.toggleTrackInPlaylist(plId, trId)
+            },
+            onCreatePlaylistAndAdd = { name, trId ->
+                viewModel.createPlaylistAndAddTrack(name, trId)
+            },
+            onDismiss = { viewModel.closeAddToPlaylistModal() }
+        )
+
+        // Custom Multi-Select Songs Picker for Current Folder
+        PickTracksForPlaylistModal(
+            visible = showPickTracksModal,
+            playlist = selectedPlaylist,
+            allTracks = tracks,
+            onToggleTrack = { plId, trId ->
+                viewModel.toggleTrackInPlaylist(plId, trId)
+            },
+            onDismiss = { viewModel.closePickTracksModal() }
+        )
+
+        // Custom Lyrics Editor Modal (collects playback position only while open for 120 FPS)
+        val livePosMs = if (editingLyricsTrack != null) {
+            val posState by viewModel.positionState.collectAsStateWithLifecycle()
+            posState.currentPositionMs
+        } else {
+            0L
+        }
+        LyricsEditorModal(
+            track = editingLyricsTrack,
+            initialLyrics = editingLyricsTrack?.let { trackLyrics[it.id].orEmpty() }.orEmpty(),
+            currentPositionMs = livePosMs,
+            onSave = { trackId, text -> viewModel.saveTrackLyrics(trackId, text) },
+            onDismiss = { viewModel.closeEditLyricsModal() }
+        )
     }
 }

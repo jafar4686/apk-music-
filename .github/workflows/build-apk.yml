@@ -111,9 +111,9 @@ jobs:
         files: ASD-MUSIC-v${{ steps.version.outputs.version }}.apk
         body: |
           ### ASD MUSIC v${{ steps.version.outputs.version }}
-          - **Major 120 FPS Smoothness Boost**: converted equalizer bars to pure draw-phase Canvas (zero layout/measure passes per frame), paused animations when stopped, moved vinyl rotation strictly inside `graphicsLayer`, and downsampled cover art thumbnails via Coil hardware bitmaps
-          - **GPU-Cached Liquid Glass & Atmosphere**: replaced per-frame full-screen radial gradient rebuilds with `drawWithCache`, isolated particle animations, cached waveform/squircle brushes, and reduced MiniPlayer shadow overhead
-          - **Slim & Wide Song Rows** + **Theme-Colored Favorite Hearts** + **Big System MediaStyle Notification**
-          - **Seamless In-Place Updates**: APK validation + Android PackageInstaller Session API (set `ANDROID_DEBUG_KEYSTORE_BASE64` secret in GitHub for consistent signing across releases)
+          - **Live Lyrics (Plain & Synced LRC)**: new 3-mode stage (**Art | Vinyl | Lyrics**) inside the Full Player with auto-scrolling `[mm:ss]` highlight, tap-to-seek, and a custom theme-aware Lyrics Editor with a live timestamp button
+          - **Folders & Playlists**: create, rename, and delete custom folders/playlists, pick songs in bulk, Play All & Shuffle inside any folder, and add songs directly from the Song menu (`⋮`), Full Player, or horizontal Folders strip
+          - **120 FPS Smoothness & MediaStyle Notifications**: GPU-cached Liquid Glass & ambience, pure draw-phase equalizer, slim wide song rows, and theme-colored favorite hearts
+          - **Seamless In-Place Updates**: APK validation + Android PackageInstaller Session API (add `ANDROID_DEBUG_KEYSTORE_BASE64` secret in GitHub for consistent signing across releases)
           - Zero-secret GitHub Actions build (no Firebase required)
         generate_release_notes: true

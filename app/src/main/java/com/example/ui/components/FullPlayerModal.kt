@@ -43,13 +43,18 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Album
+import androidx.compose.material.icons.rounded.CreateNewFolder
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.Lyrics
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Repeat
@@ -88,12 +93,21 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.text.style.TextAlign
 import com.example.model.PlaybackPositionState
 import com.example.model.PlaybackState
 import com.example.model.RepeatMode as PlayerRepeatMode
+import com.example.model.parseLyrics
 import com.example.ui.formatDuration
 import com.example.ui.theme.LocalAppThemeExtra
 import kotlinx.coroutines.flow.StateFlow
+
+private enum class PlayerStageMode {
+    ART,
+    VINYL,
+    LYRICS
+}
 
 @Composable
 fun FullPlayerModal(
@@ -102,8 +116,11 @@ fun FullPlayerModal(
     playbackSpeed: Float,
     totalPlayCount: Int,
     isFavorite: Boolean,
+    trackLyrics: String = "",
     onOpenSpeedWheel: () -> Unit,
     onEditTrack: () -> Unit,
+    onEditLyrics: () -> Unit = {},
+    onAddToPlaylist: () -> Unit = {},
     onTogglePlayPause: () -> Unit,
     onStop: () -> Unit,
     onNext: () -> Unit,
@@ -120,7 +137,7 @@ fun FullPlayerModal(
     val primary = MaterialTheme.colorScheme.primary
     val secondary = MaterialTheme.colorScheme.secondary
 
-    var showVinylMode by remember { mutableStateOf(false) }
+    var stageMode by remember { mutableStateOf(PlayerStageMode.ART) }
 
     val artScale by animateFloatAsState(
         targetValue = if (playbackState.isPlaying) 1.0f else 0.90f,
@@ -260,7 +277,7 @@ fun FullPlayerModal(
                     )
                 }
 
-                // Segmented Artwork vs Vinyl toggle
+                // Segmented Artwork vs Vinyl vs Lyrics toggle
                 Row(
                     modifier = Modifier
                         .height(48.dp)
@@ -271,78 +288,99 @@ fun FullPlayerModal(
                     ModeIconChip(
                         icon = Icons.Rounded.Image,
                         contentDescription = "Album art mode",
-                        selected = !showVinylMode,
-                        onClick = { showVinylMode = false },
+                        selected = stageMode == PlayerStageMode.ART,
+                        onClick = { stageMode = PlayerStageMode.ART },
                         testTag = "full_player_mode_art"
                     )
                     ModeIconChip(
                         icon = Icons.Rounded.Album,
                         contentDescription = "Vinyl disc mode",
-                        selected = showVinylMode,
-                        onClick = { showVinylMode = true },
+                        selected = stageMode == PlayerStageMode.VINYL,
+                        onClick = { stageMode = PlayerStageMode.VINYL },
                         testTag = "full_player_mode_vinyl"
+                    )
+                    ModeIconChip(
+                        icon = Icons.Rounded.Lyrics,
+                        contentDescription = "Lyrics mode",
+                        selected = stageMode == PlayerStageMode.LYRICS,
+                        onClick = { stageMode = PlayerStageMode.LYRICS },
+                        testTag = "full_player_mode_lyrics"
                     )
                 }
             }
 
             Spacer(modifier = Modifier.height(22.dp))
 
-            // Hero Artwork Showcase OR Spinning Holographic Vinyl Disc
+            // Hero Artwork Showcase OR Spinning Holographic Vinyl Disc OR Live Lyrics
             Box(
                 modifier = Modifier
-                    .fillMaxWidth(0.84f)
-                    .aspectRatio(1f),
+                    .fillMaxWidth(if (stageMode == PlayerStageMode.LYRICS) 0.96f else 0.84f)
+                    .aspectRatio(if (stageMode == PlayerStageMode.LYRICS) 0.94f else 1f),
                 contentAlignment = Alignment.Center
             ) {
                 AnimatedContent(
-                    targetState = showVinylMode,
+                    targetState = stageMode,
                     transitionSpec = {
-                        (fadeIn(tween(260)) + scaleIn(initialScale = 0.88f, animationSpec = spring(dampingRatio = 0.72f))) togetherWith
-                            (fadeOut(tween(180)) + scaleOut(targetScale = 0.90f))
+                        (fadeIn(tween(220)) + scaleIn(initialScale = 0.92f, animationSpec = spring(dampingRatio = 0.78f))) togetherWith
+                            (fadeOut(tween(150)) + scaleOut(targetScale = 0.94f))
                     },
-                    label = "artVsVinyl"
-                ) { vinyl ->
-                    if (vinyl) {
-                        VinylDiscSleeveView(
-                            track = track,
-                            isPlaying = playbackState.isPlaying,
-                            playbackSpeed = playbackSpeed,
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(8.dp)
-                        )
-                    } else {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .scale(artScale)
-                                .let {
-                                    if (extra.ultraLiteMode) it else it.shadow(
-                                        elevation = if (playbackState.isPlaying) 14.dp else 6.dp,
-                                        shape = RoundedCornerShape(32.dp),
-                                        ambientColor = primary.copy(alpha = 0.55f),
-                                        spotColor = secondary.copy(alpha = 0.45f)
-                                    )
-                                }
-                                .clip(RoundedCornerShape(32.dp))
-                                .border(
-                                    width = 1.6.dp,
-                                    brush = Brush.linearGradient(
-                                        listOf(
-                                            Color.White.copy(alpha = 0.55f),
-                                            primary.copy(alpha = 0.55f),
-                                            secondary.copy(alpha = 0.45f)
-                                        )
-                                    ),
-                                    shape = RoundedCornerShape(32.dp)
-                                )
-                        ) {
-                            SongCoverArtView(
-                                track = track,
-                                shape = RoundedCornerShape(32.dp),
-                                targetSizePx = 720,
+                    label = "artVsVinylVsLyrics"
+                ) { mode ->
+                    when (mode) {
+                        PlayerStageMode.LYRICS -> {
+                            LyricsStageCard(
+                                rawLyrics = trackLyrics,
+                                positionFlow = positionFlow,
+                                onEditLyrics = onEditLyrics,
+                                onSeek = onSeek,
                                 modifier = Modifier.fillMaxSize()
                             )
+                        }
+
+                        PlayerStageMode.VINYL -> {
+                            VinylDiscSleeveView(
+                                track = track,
+                                isPlaying = playbackState.isPlaying,
+                                playbackSpeed = playbackSpeed,
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(8.dp)
+                            )
+                        }
+
+                        PlayerStageMode.ART -> {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .scale(artScale)
+                                    .let {
+                                        if (extra.ultraLiteMode) it else it.shadow(
+                                            elevation = if (playbackState.isPlaying) 14.dp else 6.dp,
+                                            shape = RoundedCornerShape(32.dp),
+                                            ambientColor = primary.copy(alpha = 0.55f),
+                                            spotColor = secondary.copy(alpha = 0.45f)
+                                        )
+                                    }
+                                    .clip(RoundedCornerShape(32.dp))
+                                    .border(
+                                        width = 1.6.dp,
+                                        brush = Brush.linearGradient(
+                                            listOf(
+                                                Color.White.copy(alpha = 0.55f),
+                                                primary.copy(alpha = 0.55f),
+                                                secondary.copy(alpha = 0.45f)
+                                            )
+                                        ),
+                                        shape = RoundedCornerShape(32.dp)
+                                    )
+                            ) {
+                                SongCoverArtView(
+                                    track = track,
+                                    shape = RoundedCornerShape(32.dp),
+                                    targetSizePx = 720,
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                            }
                         }
                     }
                 }
@@ -403,7 +441,29 @@ fun FullPlayerModal(
 
                 Spacer(modifier = Modifier.width(10.dp))
 
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    val folderInteraction = remember { MutableInteractionSource() }
+                    Box(
+                        modifier = Modifier
+                            .size(48.dp)
+                            .springPressScale(folderInteraction, 0.88f)
+                            .liquidGlassSurface(shape = CircleShape, strong = true)
+                            .clickable(
+                                interactionSource = folderInteraction,
+                                indication = null,
+                                onClick = onAddToPlaylist
+                            )
+                            .testTag("full_player_add_to_folder"),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.CreateNewFolder,
+                            contentDescription = "Add song to folder",
+                            tint = primary,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+
                     val editInteraction = remember { MutableInteractionSource() }
                     Box(
                         modifier = Modifier
@@ -422,7 +482,7 @@ fun FullPlayerModal(
                             imageVector = Icons.Rounded.Edit,
                             contentDescription = "Edit song title and artist",
                             tint = primary,
-                            modifier = Modifier.size(22.dp)
+                            modifier = Modifier.size(20.dp)
                         )
                     }
 
@@ -787,3 +847,187 @@ private fun FullPlayerWaveformSection(
         }
     }
 }
+
+@Composable
+private fun LyricsStageCard(
+    rawLyrics: String,
+    positionFlow: StateFlow<PlaybackPositionState>,
+    onEditLyrics: () -> Unit,
+    onSeek: (Long) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val primary = MaterialTheme.colorScheme.primary
+    val lines = remember(rawLyrics) { parseLyrics(rawLyrics) }
+    val hasSynced = remember(lines) { lines.any { it.timeMs != null } }
+    val position by positionFlow.collectAsStateWithLifecycle()
+
+    val activeIndex = remember(position.currentPositionMs, lines, hasSynced) {
+        if (!hasSynced) -1
+        else lines.indexOfLast { line ->
+            val t = line.timeMs
+            t != null && t <= position.currentPositionMs + 250L
+        }
+    }
+
+    val listState = rememberLazyListState()
+    LaunchedEffect(activeIndex) {
+        if (activeIndex >= 0 && activeIndex < lines.size) {
+            listState.animateScrollToItem((activeIndex - 1).coerceAtLeast(0))
+        }
+    }
+
+    Column(
+        modifier = modifier
+            .liquidGlassSurface(
+                shape = RoundedCornerShape(28.dp),
+                strong = true,
+                accentBorder = primary.copy(alpha = 0.45f)
+            )
+            .padding(horizontal = 16.dp, vertical = 14.dp)
+            .testTag("full_player_lyrics_card"),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Lyrics,
+                    contentDescription = null,
+                    tint = primary,
+                    modifier = Modifier.size(18.dp)
+                )
+                Text(
+                    text = if (hasSynced) "Synced Lyrics" else "Lyrics",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = primary
+                )
+            }
+            Surface(
+                shape = CircleShape,
+                color = primary.copy(alpha = 0.14f),
+                border = BorderStroke(1.dp, primary.copy(alpha = 0.35f)),
+                modifier = Modifier
+                    .height(48.dp)
+                    .clip(CircleShape)
+                    .clickable(onClick = onEditLyrics)
+                    .testTag("full_player_edit_lyrics_button")
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Edit,
+                        contentDescription = "Edit lyrics",
+                        tint = primary,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Text(
+                        text = if (lines.isEmpty()) "Add" else "Edit",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = primary
+                    )
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        if (lines.isEmpty()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Lyrics,
+                        contentDescription = null,
+                        tint = primary.copy(alpha = 0.55f),
+                        modifier = Modifier.size(44.dp)
+                    )
+                    Text(
+                        text = "No lyrics added yet",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = "Paste lyrics or add [00:15] timestamps to highlight lines live as the song plays.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center
+                    )
+                    Surface(
+                        shape = CircleShape,
+                        color = primary,
+                        modifier = Modifier
+                            .height(48.dp)
+                            .clip(CircleShape)
+                            .clickable(onClick = onEditLyrics)
+                    ) {
+                        Box(
+                            modifier = Modifier.padding(horizontal = 20.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "Add / Paste Lyrics",
+                                fontWeight = FontWeight.ExtraBold,
+                                color = MaterialTheme.colorScheme.onPrimary
+                            )
+                        }
+                    }
+                }
+            }
+        } else {
+            LazyColumn(
+                state = listState,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                itemsIndexed(lines, key = { idx, line -> "${idx}_${line.timeMs}" }) { idx, line ->
+                    val isActive = idx == activeIndex
+                    val clickableLine = line.timeMs != null
+                    Text(
+                        text = line.text,
+                        style = if (isActive) {
+                            MaterialTheme.typography.titleLarge
+                        } else {
+                            MaterialTheme.typography.bodyLarge
+                        },
+                        fontWeight = if (isActive) FontWeight.ExtraBold else FontWeight.Medium,
+                        color = when {
+                            isActive -> primary
+                            !hasSynced -> MaterialTheme.colorScheme.onSurface
+                            else -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.62f)
+                        },
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable(enabled = clickableLine) {
+                                line.timeMs?.let(onSeek)
+                            }
+                            .padding(horizontal = 8.dp, vertical = 4.dp)
+                    )
+                }
+            }
+        }
+    }
+}
+

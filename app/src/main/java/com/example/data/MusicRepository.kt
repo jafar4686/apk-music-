@@ -7,6 +7,7 @@ import android.provider.MediaStore
 import android.provider.OpenableColumns
 import com.example.R
 import com.example.audio.AudioEngine
+import com.example.model.MusicPlaylist
 import com.example.model.Track
 import com.example.ui.theme.AppThemeCatalog
 import com.example.ui.theme.AppThemeId
@@ -60,6 +61,12 @@ class MusicRepository(context: Context) {
 
     private val _tracks = MutableStateFlow<List<Track>>(emptyList())
     val tracks: StateFlow<List<Track>> = _tracks.asStateFlow()
+
+    private val _playlists = MutableStateFlow(loadPlaylists())
+    val playlists: StateFlow<List<MusicPlaylist>> = _playlists.asStateFlow()
+
+    private val _trackLyrics = MutableStateFlow(loadTrackLyrics())
+    val trackLyrics: StateFlow<Map<String, String>> = _trackLyrics.asStateFlow()
 
     private val playCounts = loadPlayCounts().toMutableMap()
     private val trackOverrides = loadTrackOverrides().toMutableMap()
@@ -362,6 +369,92 @@ class MusicRepository(context: Context) {
         prefs.edit().putString(KEY_UPDATE_REPO_SLUG, clean).apply()
     }
 
+    fun createPlaylist(rawName: String): MusicPlaylist? {
+        val cleanName = rawName.trim()
+        if (cleanName.isBlank()) return null
+        val playlist = MusicPlaylist(
+            id = "pl_${System.currentTimeMillis()}_${_playlists.value.size}",
+            name = cleanName
+        )
+        val updated = listOf(playlist) + _playlists.value
+        _playlists.value = updated
+        savePlaylists(updated)
+        return playlist
+    }
+
+    fun renamePlaylist(playlistId: String, newName: String) {
+        val cleanName = newName.trim()
+        if (cleanName.isBlank()) return
+        val updated = _playlists.value.map {
+            if (it.id == playlistId) it.copy(name = cleanName) else it
+        }
+        _playlists.value = updated
+        savePlaylists(updated)
+    }
+
+    fun deletePlaylist(playlistId: String) {
+        val updated = _playlists.value.filterNot { it.id == playlistId }
+        _playlists.value = updated
+        savePlaylists(updated)
+    }
+
+    fun toggleTrackInPlaylist(playlistId: String, trackId: String): Boolean {
+        var added = false
+        val updated = _playlists.value.map { pl ->
+            if (pl.id != playlistId) {
+                pl
+            } else {
+                val nextIds = if (pl.trackIds.contains(trackId)) {
+                    added = false
+                    pl.trackIds.filterNot { it == trackId }
+                } else {
+                    added = true
+                    pl.trackIds + trackId
+                }
+                pl.copy(trackIds = nextIds)
+            }
+        }
+        _playlists.value = updated
+        savePlaylists(updated)
+        return added
+    }
+
+    fun addTrackToPlaylist(playlistId: String, trackId: String) {
+        val updated = _playlists.value.map { pl ->
+            if (pl.id == playlistId && !pl.trackIds.contains(trackId)) {
+                pl.copy(trackIds = pl.trackIds + trackId)
+            } else {
+                pl
+            }
+        }
+        _playlists.value = updated
+        savePlaylists(updated)
+    }
+
+    fun removeTrackFromPlaylist(playlistId: String, trackId: String) {
+        val updated = _playlists.value.map { pl ->
+            if (pl.id == playlistId) {
+                pl.copy(trackIds = pl.trackIds.filterNot { it == trackId })
+            } else {
+                pl
+            }
+        }
+        _playlists.value = updated
+        savePlaylists(updated)
+    }
+
+    fun saveTrackLyrics(trackId: String, rawLyrics: String) {
+        val next = _trackLyrics.value.toMutableMap()
+        val trimmed = rawLyrics.trim()
+        if (trimmed.isEmpty()) {
+            next.remove(trackId)
+        } else {
+            next[trackId] = trimmed
+        }
+        _trackLyrics.value = next
+        saveTrackLyricsMap(next)
+    }
+
     private fun rebuildTracks() {
         val merged = (deviceTracksCache + customTracks + sampleTracksCache)
             .distinctBy { it.id }
@@ -468,6 +561,64 @@ class MusicRepository(context: Context) {
         prefs.edit().putString(KEY_CUSTOM_TRACKS, arr.toString()).apply()
     }
 
+    private fun loadPlaylists(): List<MusicPlaylist> {
+        val raw = prefs.getString(KEY_PLAYLISTS_JSON, null) ?: return emptyList()
+        return try {
+            val arr = JSONArray(raw)
+            List(arr.length()) { idx ->
+                val obj = arr.getJSONObject(idx)
+                val idsArr = obj.optJSONArray("trackIds") ?: JSONArray()
+                val ids = List(idsArr.length()) { i -> idsArr.optString(i) }.filter { it.isNotBlank() }
+                MusicPlaylist(
+                    id = obj.getString("id"),
+                    name = obj.optString("name", "Playlist").ifBlank { "Playlist" },
+                    trackIds = ids,
+                    createdAtMs = obj.optLong("createdAtMs", System.currentTimeMillis())
+                )
+            }
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    private fun savePlaylists(playlists: List<MusicPlaylist>) {
+        val arr = JSONArray()
+        playlists.forEach { pl ->
+            val obj = JSONObject()
+            obj.put("id", pl.id)
+            obj.put("name", pl.name)
+            obj.put("createdAtMs", pl.createdAtMs)
+            val idsArr = JSONArray()
+            pl.trackIds.forEach { idsArr.put(it) }
+            obj.put("trackIds", idsArr)
+            arr.put(obj)
+        }
+        prefs.edit().putString(KEY_PLAYLISTS_JSON, arr.toString()).apply()
+    }
+
+    private fun loadTrackLyrics(): Map<String, String> {
+        val raw = prefs.getString(KEY_TRACK_LYRICS_JSON, null) ?: return emptyMap()
+        return try {
+            val json = JSONObject(raw)
+            val map = mutableMapOf<String, String>()
+            json.keys().forEach { key ->
+                val text = json.optString(key).trim()
+                if (text.isNotBlank()) {
+                    map[key] = text
+                }
+            }
+            map
+        } catch (_: Exception) {
+            emptyMap()
+        }
+    }
+
+    private fun saveTrackLyricsMap(map: Map<String, String>) {
+        val json = JSONObject()
+        map.forEach { (k, v) -> json.put(k, v) }
+        prefs.edit().putString(KEY_TRACK_LYRICS_JSON, json.toString()).apply()
+    }
+
     companion object {
         private const val PREFS_NAME = "asd_music_prefs"
         private const val KEY_DARK_MODE = "is_dark_mode"
@@ -481,6 +632,8 @@ class MusicRepository(context: Context) {
         private const val KEY_PLAYBACK_SPEED = "playback_speed"
         private const val KEY_AUTO_PLAY_NEXT = "auto_play_next"
         private const val KEY_CUSTOM_TRACKS = "custom_tracks_json"
+        private const val KEY_PLAYLISTS_JSON = "playlists_json"
+        private const val KEY_TRACK_LYRICS_JSON = "track_lyrics_json"
         private const val KEY_UPDATE_REPO_SLUG = "update_repo_slug"
         private const val DEFAULT_UPDATE_REPO_SLUG = "jafar4686/apk-music-"
     }

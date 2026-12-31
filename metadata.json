@@ -1,6 +1,6 @@
 {
   "name": "ASD MUSIC",
-  "description": "ASD MUSIC v5.4.1 is a 120 Hz Liquid Glass music player with GPU-cached ambient rendering, zero-relayout equalizer & vinyl animations, sized hardware cover art thumbnails, slim wide song list rows, native MediaStyle media player notifications, theme-colored hearts, 12 themes, multi-platform audio downloads, and seamless in-place PackageInstaller updates.",
+  "description": "ASD MUSIC v5.5.0 is a 120 Hz Liquid Glass music player with synced LRC & plain lyrics, custom folders & playlists, GPU-cached ambient rendering, slim wide song list rows, native MediaStyle media notifications, theme-colored hearts, 12 themes, multi-platform audio downloads, and seamless in-place PackageInstaller updates.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

@@ -157,3 +157,64 @@ sealed class AppUpdateDownloadState {
     data object Installing : AppUpdateDownloadState()
     data class Error(val message: String) : AppUpdateDownloadState()
 }
+
+data class MusicPlaylist(
+    val id: String,
+    val name: String,
+    val trackIds: List<String> = emptyList(),
+    val createdAtMs: Long = System.currentTimeMillis()
+)
+
+data class LyricLine(
+    val timeMs: Long? = null,
+    val text: String
+)
+
+private val LRC_TIME_REGEX = Regex("""\[(\d{1,2}):(\d{2})(?:[.,](\d{1,3}))?]""")
+
+fun parseLyrics(raw: String): List<LyricLine> {
+    if (raw.isBlank()) return emptyList()
+    val parsed = mutableListOf<LyricLine>()
+    var hasAnyTimestamp = false
+
+    raw.lineSequence().forEach { line ->
+        val trimmed = line.trim()
+        if (trimmed.isEmpty()) return@forEach
+        val matches = LRC_TIME_REGEX.findAll(trimmed).toList()
+        if (matches.isNotEmpty()) {
+            hasAnyTimestamp = true
+            val content = LRC_TIME_REGEX.replace(trimmed, "").trim()
+            if (content.isNotEmpty()) {
+                matches.forEach { m ->
+                    val min = m.groupValues[1].toLongOrNull() ?: 0L
+                    val sec = m.groupValues[2].toLongOrNull() ?: 0L
+                    val fracStr = m.groupValues[3]
+                    val ms = when (fracStr.length) {
+                        1 -> (fracStr.toLongOrNull() ?: 0L) * 100L
+                        2 -> (fracStr.toLongOrNull() ?: 0L) * 10L
+                        3 -> fracStr.toLongOrNull() ?: 0L
+                        else -> 0L
+                    }
+                    parsed.add(LyricLine(timeMs = (min * 60_000L) + (sec * 1000L) + ms, text = content))
+                }
+            }
+        } else {
+            parsed.add(LyricLine(timeMs = null, text = trimmed))
+        }
+    }
+
+    return if (hasAnyTimestamp) {
+        parsed.sortedBy { it.timeMs ?: Long.MAX_VALUE }
+    } else {
+        parsed
+    }
+}
+
+fun formatLrcTimestamp(ms: Long): String {
+    val safe = ms.coerceAtLeast(0L)
+    val totalSeconds = safe / 1000L
+    val minutes = totalSeconds / 60L
+    val seconds = totalSeconds % 60L
+    return "[%02d:%02d]".format(minutes, seconds)
+}
+

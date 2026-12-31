@@ -13,6 +13,7 @@ import com.example.model.DownloadPreferences
 import com.example.model.DownloadStatus
 import com.example.model.DownloadSummary
 import com.example.model.DownloadTask
+import com.example.model.MusicPlaylist
 import com.example.model.PlaybackPositionState
 import com.example.model.PlaybackState
 import com.example.model.SoundSettings
@@ -36,6 +37,7 @@ import kotlinx.coroutines.withContext
 
 enum class AppScreen {
     SONGS,
+    PLAYLISTS,
     DOWNLOADS,
     THEMES,
     SETTINGS
@@ -65,6 +67,8 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
     val liquidGlassEnabled: StateFlow<Boolean> = repository.liquidGlassEnabled
     val ultraLiteMode: StateFlow<Boolean> = repository.ultraLiteMode
     val tracks: StateFlow<List<Track>> = repository.tracks
+    val playlists: StateFlow<List<MusicPlaylist>> = repository.playlists
+    val trackLyrics: StateFlow<Map<String, String>> = repository.trackLyrics
     val favoriteTrackIds: StateFlow<Set<String>> = repository.favoriteTrackIds
     val totalPlayCount: StateFlow<Int> = repository.totalPlayCount
     val playbackState: StateFlow<PlaybackState> = playbackManager.playbackState
@@ -90,6 +94,24 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _currentScreen = MutableStateFlow(AppScreen.SONGS)
     val currentScreen: StateFlow<AppScreen> = _currentScreen.asStateFlow()
+
+    private val _selectedPlaylistId = MutableStateFlow<String?>(null)
+    val selectedPlaylistId: StateFlow<String?> = _selectedPlaylistId.asStateFlow()
+
+    private val _playlistModalTrack = MutableStateFlow<Track?>(null)
+    val playlistModalTrack: StateFlow<Track?> = _playlistModalTrack.asStateFlow()
+
+    private val _showCreatePlaylistModal = MutableStateFlow(false)
+    val showCreatePlaylistModal: StateFlow<Boolean> = _showCreatePlaylistModal.asStateFlow()
+
+    private val _renamingPlaylist = MutableStateFlow<MusicPlaylist?>(null)
+    val renamingPlaylist: StateFlow<MusicPlaylist?> = _renamingPlaylist.asStateFlow()
+
+    private val _showPickTracksModal = MutableStateFlow(false)
+    val showPickTracksModal: StateFlow<Boolean> = _showPickTracksModal.asStateFlow()
+
+    private val _editingLyricsTrack = MutableStateFlow<Track?>(null)
+    val editingLyricsTrack: StateFlow<Track?> = _editingLyricsTrack.asStateFlow()
 
     private val _showAddSongDialog = MutableStateFlow(false)
     val showAddSongDialog: StateFlow<Boolean> = _showAddSongDialog.asStateFlow()
@@ -307,6 +329,94 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
         repository.updateTrackMetadata(trackId, newTitle, newArtist)
         _editingTrack.value = null
         _snackMessage.value = "Updated \"$newTitle\""
+    }
+
+    fun openPlaylist(playlistId: String) {
+        _selectedPlaylistId.value = playlistId
+        _currentScreen.value = AppScreen.PLAYLISTS
+    }
+
+    fun openCreatePlaylistModal() {
+        _renamingPlaylist.value = null
+        _showCreatePlaylistModal.value = true
+    }
+
+    fun openRenamePlaylistModal(playlist: MusicPlaylist) {
+        _renamingPlaylist.value = playlist
+        _showCreatePlaylistModal.value = true
+    }
+
+    fun closeCreatePlaylistModal() {
+        _showCreatePlaylistModal.value = false
+        _renamingPlaylist.value = null
+    }
+
+    fun confirmCreateOrRenamePlaylist(name: String) {
+        val renaming = _renamingPlaylist.value
+        if (renaming != null) {
+            repository.renamePlaylist(renaming.id, name)
+            _snackMessage.value = "Renamed folder to \"$name\""
+        } else {
+            val created = repository.createPlaylist(name)
+            if (created != null) {
+                _snackMessage.value = "Created folder \"${created.name}\""
+            }
+        }
+        closeCreatePlaylistModal()
+    }
+
+    fun deletePlaylist(playlistId: String) {
+        repository.deletePlaylist(playlistId)
+        if (_selectedPlaylistId.value == playlistId) {
+            _selectedPlaylistId.value = null
+            _currentScreen.value = AppScreen.SONGS
+        }
+        _snackMessage.value = "Deleted folder"
+    }
+
+    fun openAddToPlaylistModal(track: Track) {
+        _playlistModalTrack.value = track
+    }
+
+    fun closeAddToPlaylistModal() {
+        _playlistModalTrack.value = null
+    }
+
+    fun toggleTrackInPlaylist(playlistId: String, trackId: String) {
+        repository.toggleTrackInPlaylist(playlistId, trackId)
+    }
+
+    fun createPlaylistAndAddTrack(name: String, trackId: String) {
+        val created = repository.createPlaylist(name) ?: return
+        repository.addTrackToPlaylist(created.id, trackId)
+        _snackMessage.value = "Added to \"${created.name}\""
+    }
+
+    fun removeTrackFromPlaylist(playlistId: String, trackId: String) {
+        repository.removeTrackFromPlaylist(playlistId, trackId)
+        _snackMessage.value = "Removed song from folder"
+    }
+
+    fun openPickTracksModal() {
+        _showPickTracksModal.value = true
+    }
+
+    fun closePickTracksModal() {
+        _showPickTracksModal.value = false
+    }
+
+    fun openEditLyricsModal(track: Track) {
+        _editingLyricsTrack.value = track
+    }
+
+    fun closeEditLyricsModal() {
+        _editingLyricsTrack.value = null
+    }
+
+    fun saveTrackLyrics(trackId: String, lyrics: String) {
+        repository.saveTrackLyrics(trackId, lyrics)
+        _editingLyricsTrack.value = null
+        _snackMessage.value = if (lyrics.isBlank()) "Cleared lyrics" else "Saved lyrics"
     }
 
     fun setAutoPlayNext(enabled: Boolean) {
