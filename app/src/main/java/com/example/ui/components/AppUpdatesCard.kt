@@ -341,7 +341,7 @@ fun AppUpdatesCard(
                                         modifier = Modifier.size(20.dp)
                                     )
                                     Text(
-                                        text = "Opening installer... Return to ASD MUSIC after installing.",
+                                        text = "Installing in-place & restarting... All songs and settings stay safe.",
                                         style = MaterialTheme.typography.labelMedium,
                                         fontWeight = FontWeight.Bold,
                                         color = extra.successColor
@@ -372,7 +372,7 @@ fun AppUpdatesCard(
 
                             AppUpdateDownloadState.Idle -> {
                                 Text(
-                                    text = "Downloads inside the app, asks install permission if needed, and launches the updater automatically.",
+                                    text = "Downloads the full package inside the app and updates in-place without uninstalling (keeps all songs & favorites).",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -398,7 +398,7 @@ fun AppUpdatesCard(
                                 ) {
                                     Icon(Icons.Rounded.Download, contentDescription = null)
                                     Spacer(modifier = Modifier.width(6.dp))
-                                    Text("Download & Install (${release.versionTag})", fontWeight = FontWeight.Bold)
+                                    Text("Update & Restart (${release.versionTag})", fontWeight = FontWeight.Bold)
                                 }
                             }
                         }

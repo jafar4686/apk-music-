@@ -1,7 +1,9 @@
 package com.example.update
 
+import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageInstaller
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
@@ -14,13 +16,15 @@ import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.File
+import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.util.concurrent.TimeUnit
 
 /**
  * Streams a GitHub Release APK directly inside the app with live byte/speed progress,
- * handles Android 8+ unknown-sources install permission checks, and fires the system
- * package installer using FileProvider once downloaded.
+ * validates the package signature/header, and installs it in-place using Android's
+ * PackageInstaller Session API (preserving all songs, favorites, and settings) with
+ * FileProvider ACTION_VIEW as an automatic fallback.
  */
 class AppUpdateInstaller(context: Context) {
 
@@ -74,6 +78,12 @@ class AppUpdateInstaller(context: Context) {
                         IllegalStateException("Update server returned HTTP ${response.code}.")
                     )
                 }
+                val contentType = response.header("Content-Type").orEmpty().lowercase()
+                if (contentType.contains("text/html")) {
+                    return@withContext Result.failure(
+                        IllegalStateException("Update URL returned a webpage instead of an APK file.")
+                    )
+                }
                 val body = response.body
                     ?: return@withContext Result.failure(IllegalStateException("Empty update package."))
                 val totalBytes = if (body.contentLength() > 0L) body.contentLength() else expectedSizeBytes
@@ -124,6 +134,13 @@ class AppUpdateInstaller(context: Context) {
                 }
             }
 
+            if (!isValidApkFile(tempFile)) {
+                tempFile.delete()
+                return@withContext Result.failure(
+                    IllegalStateException("Downloaded update package is invalid or incomplete.")
+                )
+            }
+
             if (targetFile.exists()) targetFile.delete()
             if (!tempFile.renameTo(targetFile)) {
                 tempFile.copyTo(targetFile, overwrite = true)
@@ -139,7 +156,79 @@ class AppUpdateInstaller(context: Context) {
         }
     }
 
+    private fun isValidApkFile(file: File): Boolean {
+        if (!file.exists() || file.length() < MIN_VALID_APK_BYTES) return false
+        return try {
+            FileInputStream(file).use { input ->
+                val header = ByteArray(4)
+                val read = input.read(header)
+                read == 4 &&
+                    header[0] == 0x50.toByte() && // 'P'
+                    header[1] == 0x4B.toByte() && // 'K'
+                    header[2] == 0x03.toByte() &&
+                    header[3] == 0x04.toByte()
+            }
+        } catch (_: Exception) {
+            false
+        }
+    }
+
     fun launchApkInstaller(apkFile: File): Boolean {
+        if (installApkViaSession(apkFile)) {
+            return true
+        }
+        return installApkViaFileProvider(apkFile)
+    }
+
+    private fun installApkViaSession(apkFile: File): Boolean {
+        var session: PackageInstaller.Session? = null
+        return try {
+            val packageInstaller = appContext.packageManager.packageInstaller
+            val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
+                setAppPackageName(appContext.packageName)
+                setSize(apkFile.length())
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
+                }
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    setPackageSource(PackageInstaller.PACKAGE_SOURCE_OTHER)
+                }
+            }
+
+            val sessionId = packageInstaller.createSession(params)
+            session = packageInstaller.openSession(sessionId)
+
+            session.openWrite("asd_music_update", 0, apkFile.length()).use { out ->
+                FileInputStream(apkFile).use { input ->
+                    val buffer = ByteArray(64 * 1024)
+                    while (true) {
+                        val read = input.read(buffer)
+                        if (read == -1) break
+                        out.write(buffer, 0, read)
+                    }
+                }
+                session.fsync(out)
+            }
+
+            val callbackIntent = Intent(appContext, InstallResultReceiver::class.java).apply {
+                action = InstallResultReceiver.ACTION_INSTALL_RESULT
+            }
+            val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE
+            } else {
+                PendingIntent.FLAG_UPDATE_CURRENT
+            }
+            val pendingIntent = PendingIntent.getBroadcast(appContext, sessionId, callbackIntent, flags)
+            session.commit(pendingIntent.intentSender)
+            session.close()
+            true
+        } catch (_: Exception) {
+            runCatching { session?.abandon() }
+            false
+        }
+    }
+
+    private fun installApkViaFileProvider(apkFile: File): Boolean {
         return try {
             val uri = FileProvider.getUriForFile(
                 appContext,
@@ -156,5 +245,9 @@ class AppUpdateInstaller(context: Context) {
         } catch (_: Exception) {
             false
         }
+    }
+
+    companion object {
+        private const val MIN_VALID_APK_BYTES = 100L * 1024L
     }
 }

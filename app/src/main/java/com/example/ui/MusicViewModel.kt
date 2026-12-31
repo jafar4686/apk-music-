@@ -118,8 +118,12 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
         playbackManager.setPlaybackSpeed(repository.playbackSpeed.value)
         playbackManager.setAutoPlayNext(repository.autoPlayNext.value)
 
+        PlaybackControllerBridge.onPlay = { playbackManager.playIfPaused() }
+        PlaybackControllerBridge.onPause = { playbackManager.pauseIfPlaying() }
         PlaybackControllerBridge.onTogglePlayPause = { togglePlayPause() }
         PlaybackControllerBridge.onNext = { next() }
+        PlaybackControllerBridge.onPrevious = { previous() }
+        PlaybackControllerBridge.onSeekTo = { pos -> seekTo(pos) }
         PlaybackControllerBridge.onStop = { stopPlayback() }
 
         viewModelScope.launch {
@@ -636,8 +640,12 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
 
     override fun onCleared() {
         super.onCleared()
+        PlaybackControllerBridge.onPlay = null
+        PlaybackControllerBridge.onPause = null
         PlaybackControllerBridge.onTogglePlayPause = null
         PlaybackControllerBridge.onNext = null
+        PlaybackControllerBridge.onPrevious = null
+        PlaybackControllerBridge.onSeekTo = null
         PlaybackControllerBridge.onStop = null
         playbackManager.release()
     }

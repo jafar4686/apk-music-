@@ -111,11 +111,11 @@ jobs:
         files: ASD-MUSIC-v${{ steps.version.outputs.version }}.apk
         body: |
           ### ASD MUSIC v${{ steps.version.outputs.version }}
-          - **Strong Lag Reduction + Ultra-Smooth Mode**: removed heavy real-time blur in the full player, trimmed ambient GPU particle & shadow overhead, and added one-tap Anti-Lag toggles in Songs, Settings & Theme Studio
-          - **4 New Themes (12 Total)**: Emerald Forest, Cherry Blossom (falling sakura petals), Cyberpunk Neon & Arctic Frost
-          - **Custom Animated Rotary Speed Wheel (0.5×–2×)**: moved out from under the Hero card into a theme-aware dial modal
-          - **Edit Song Title & Artist**: added Pencil edit button on every track row & in the Full Player with a custom theme-aware modal (no default AlertDialog)
-          - **Multi-Platform Real Downloads**: TikTok (tikwm API), Telegram public posts (`t.me?embed=1`), Instagram, YouTube (Cobalt pool + custom extractor endpoint in Settings), direct URLs & HTML rejection guard
-          - **In-App APK Updater**: checks GitHub Releases, prompts for unknown-sources install permission, streams APK with live MB/%/speed progress, and launches the installer automatically
+          - **Slim & Wide Song Rows**: redesigned track rows to be compact, horizontal, and uncluttered (single-line title + compact metadata + tidy overflow menu for Play/Pause, Edit & Favorite) with zero RTL cramping
+          - **Extra 120 FPS Smoothness**: removed per-row animations/shadows/gradient allocations and memoized Liquid Glass brushes for ultra-silky scrolling
+          - **Theme-Colored Favorite Hearts**: favorite hearts dynamically follow your active theme color across the library, quick picks & full player
+          - **Big System MediaStyle Notification**: native Android media card with album artwork, live seekbar, Previous / Play-Pause / Next / Stop controls on notification shade & lock screen (API 24–35+)
+          - **Seamless In-Place App Updates**: APK header/size validation + Android PackageInstaller Session API with automatic restart & completion notification (keeps all songs & favorites)
+          - **Clearer Mini Player**: frosted backing reduces bleed-through from scrolling song titles
           - Zero-secret GitHub Actions build (no Firebase required)
         generate_release_notes: true

@@ -119,26 +119,29 @@ fun Modifier.liquidGlassSurface(
     elevation: Dp = 0.dp
 ): Modifier = composed {
     val extra = LocalAppThemeExtra.current
+    val outlineColor = MaterialTheme.colorScheme.outline
     val fillColor = if (strong) extra.glassSurfaceStrong else extra.glassSurface
-    val borderBrush = if (accentBorder != null) {
-        Brush.linearGradient(
-            listOf(
-                accentBorder.copy(alpha = 0.75f),
-                extra.glassBorderTop.copy(alpha = 0.45f),
-                accentBorder.copy(alpha = 0.30f)
+    val borderBrush = remember(accentBorder, extra.liquidGlassEnabled, extra.glassBorderTop, extra.glassBorderBottom, outlineColor) {
+        if (accentBorder != null) {
+            Brush.linearGradient(
+                listOf(
+                    accentBorder.copy(alpha = 0.75f),
+                    extra.glassBorderTop.copy(alpha = 0.45f),
+                    accentBorder.copy(alpha = 0.30f)
+                )
             )
-        )
-    } else if (extra.liquidGlassEnabled) {
-        Brush.linearGradient(
-            listOf(extra.glassBorderTop, extra.glassBorderBottom)
-        )
-    } else {
-        Brush.linearGradient(
-            listOf(
-                MaterialTheme.colorScheme.outline.copy(alpha = 0.6f),
-                MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)
+        } else if (extra.liquidGlassEnabled) {
+            Brush.linearGradient(
+                listOf(extra.glassBorderTop, extra.glassBorderBottom)
             )
-        )
+        } else {
+            Brush.linearGradient(
+                listOf(
+                    outlineColor.copy(alpha = 0.6f),
+                    outlineColor.copy(alpha = 0.45f)
+                )
+            )
+        }
     }
     val borderWidth = if (accentBorder != null) 1.4.dp else 1.dp
 
@@ -154,13 +157,16 @@ fun Modifier.liquidGlassSurface(
     }
 
     val backgroundModifier = if (extra.liquidGlassEnabled && !extra.ultraLiteMode) {
-        Modifier.background(
-            brush = Brush.verticalGradient(
+        val fillBrush = remember(fillColor) {
+            Brush.verticalGradient(
                 listOf(
                     fillColor.copy(alpha = (fillColor.alpha + 0.08f).coerceAtMost(0.95f)),
                     fillColor
                 )
-            ),
+            )
+        }
+        Modifier.background(
+            brush = fillBrush,
             shape = shape
         )
     } else {

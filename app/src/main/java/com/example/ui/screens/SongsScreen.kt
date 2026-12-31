@@ -164,13 +164,15 @@ fun SongsScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .widthIn(max = 720.dp),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 176.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+            contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 176.dp),
+            verticalArrangement = Arrangement.spacedBy(7.dp)
         ) {
             // 1. Flagship Studio Header
             item(key = "studio_header") {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 7.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -286,6 +288,7 @@ fun SongsScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .padding(bottom = 7.dp)
                         .springPressScale(heroInteraction, 0.985f)
                         .let {
                             if (extra.ultraLiteMode) it else it.shadow(
@@ -526,7 +529,9 @@ fun SongsScreen(
             // 4. Quick Import Action Tiles (Pick File / Import .txt / Instagram URL)
             item(key = "quick_actions_row") {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 7.dp),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     QuickStudioActionCard(
@@ -562,6 +567,7 @@ fun SongsScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .padding(bottom = 7.dp)
                             .liquidGlassSurface(
                                 shape = RoundedCornerShape(22.dp),
                                 strong = true,
@@ -618,6 +624,7 @@ fun SongsScreen(
 
                 item(key = "featured_carousel") {
                     LazyRow(
+                        modifier = Modifier.padding(bottom = 7.dp),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                         contentPadding = PaddingValues(end = 4.dp)
                     ) {
@@ -690,6 +697,7 @@ fun SongsScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .padding(bottom = 5.dp)
                         .horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
@@ -852,7 +860,7 @@ private fun FeaturedTrackCard(
                     Icon(
                         imageVector = Icons.Rounded.Favorite,
                         contentDescription = null,
-                        tint = extra.dangerColor,
+                        tint = primary,
                         modifier = Modifier.size(14.dp)
                     )
                 }

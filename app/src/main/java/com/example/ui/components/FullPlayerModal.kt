@@ -430,7 +430,7 @@ fun FullPlayerModal(
                             .liquidGlassSurface(
                                 shape = CircleShape,
                                 strong = true,
-                                accentBorder = if (isFavorite) extra.dangerColor.copy(alpha = 0.6f) else null
+                                accentBorder = if (isFavorite) primary.copy(alpha = 0.65f) else null
                             )
                             .clickable(
                                 interactionSource = favInteraction,
@@ -443,7 +443,7 @@ fun FullPlayerModal(
                         Icon(
                             imageVector = if (isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
                             contentDescription = if (isFavorite) "Unfavorite" else "Favorite",
-                            tint = if (isFavorite) extra.dangerColor else MaterialTheme.colorScheme.onSurfaceVariant,
+                            tint = if (isFavorite) primary else MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(24.dp)
                         )
                     }

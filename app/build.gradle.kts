@@ -16,8 +16,8 @@ android {
     applicationId = "com.aistudio.asdmusic.v5rmxp"
     minSdk = 24
     targetSdk = 34
-    versionCode = 18
-    versionName = "5.3.0"
+    versionCode = 19
+    versionName = "5.4.0"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }

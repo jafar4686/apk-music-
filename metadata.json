@@ -1,6 +1,6 @@
 {
   "name": "ASD MUSIC",
-  "description": "ASD MUSIC v5.3.0 is a 120 Hz Liquid Glass music player featuring Ultra-Smooth Anti-Lag mode, 12 seasonal & studio themes, a custom animated Rotary Speed Wheel modal, custom Edit Song modal, multi-platform audio downloads (TikTok, Telegram, Instagram, YouTube, direct URLs), and true in-app APK updates.",
+  "description": "ASD MUSIC v5.4.0 is a 120 Hz Liquid Glass music player featuring slim wide song list rows, native MediaStyle big media player notifications with artwork & seekbar, theme-colored favorite hearts, Ultra-Smooth Anti-Lag mode, 12 seasonal & studio themes, multi-platform audio downloads, and seamless in-place PackageInstaller updates.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

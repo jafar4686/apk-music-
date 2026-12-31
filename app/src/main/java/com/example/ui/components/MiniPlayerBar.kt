@@ -69,6 +69,12 @@ fun MiniPlayerBar(
             .fillMaxWidth()
             .padding(horizontal = 14.dp, vertical = 2.dp)
             .springPressScale(interactionSource, 0.98f)
+            .clip(RoundedCornerShape(26.dp))
+            .background(
+                extra.bgGradientBottom.copy(
+                    alpha = if (extra.liquidGlassEnabled && !extra.ultraLiteMode) 0.78f else 0.96f
+                )
+            )
             .liquidGlassSurface(
                 shape = RoundedCornerShape(26.dp),
                 strong = true,

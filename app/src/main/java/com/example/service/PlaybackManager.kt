@@ -108,6 +108,31 @@ class PlaybackManager(
         }
     }
 
+    fun playIfPaused() {
+        val state = _playbackState.value
+        val track = state.currentTrack ?: return
+        if (!state.isPlaying) {
+            if (state.isStopped) {
+                playTrack(track, state.queue)
+            } else {
+                audioEngine.resume()
+                _playbackState.update { it.copy(isPlaying = true, isStopped = false) }
+                startTicker()
+                startForegroundNotification()
+            }
+        }
+    }
+
+    fun pauseIfPlaying() {
+        val state = _playbackState.value
+        if (state.isPlaying) {
+            audioEngine.pause()
+            stopTicker()
+            _playbackState.update { it.copy(isPlaying = false, isStopped = false) }
+            updateServiceNotification()
+        }
+    }
+
     fun stop() {
         audioEngine.stop()
         stopTicker()
@@ -144,12 +169,18 @@ class PlaybackManager(
         val safePos = positionMs.coerceAtLeast(0L)
         audioEngine.seekTo(safePos)
         _positionState.update { it.copy(currentPositionMs = safePos) }
+        if (_playbackState.value.currentTrack != null && !_playbackState.value.isStopped) {
+            updateServiceNotification()
+        }
     }
 
     fun setPlaybackSpeed(speed: Float) {
         val clamped = speed.coerceIn(0.5f, 2.0f)
         _soundSettings.update { it.copy(playbackSpeed = clamped) }
         audioEngine.setSpeed(clamped)
+        if (_playbackState.value.currentTrack != null && !_playbackState.value.isStopped) {
+            updateServiceNotification()
+        }
     }
 
     fun setAutoPlayNext(enabled: Boolean) {
@@ -176,6 +207,7 @@ class PlaybackManager(
     }
 
     fun syncTracksMetadata(updatedTracks: List<Track>) {
+        val previousCurrent = _playbackState.value.currentTrack
         _playbackState.update { state ->
             val updatedCurrent = state.currentTrack?.let { cur ->
                 updatedTracks.firstOrNull { it.id == cur.id } ?: cur
@@ -186,6 +218,12 @@ class PlaybackManager(
                 state.queue.map { q -> updatedTracks.firstOrNull { it.id == q.id } ?: q }
             }
             state.copy(currentTrack = updatedCurrent, queue = updatedQueue)
+        }
+        val newCurrent = _playbackState.value.currentTrack
+        if (previousCurrent != null && newCurrent != null && !_playbackState.value.isStopped &&
+            (previousCurrent.title != newCurrent.title || previousCurrent.artist != newCurrent.artist)
+        ) {
+            updateServiceNotification()
         }
     }
 
@@ -277,11 +315,18 @@ class PlaybackManager(
     private fun updateServiceNotification() {
         val state = _playbackState.value
         val track = state.currentTrack ?: return
+        val pos = _positionState.value
         val intent = Intent(appContext, MusicPlaybackService::class.java).apply {
             action = MusicPlaybackService.ACTION_UPDATE
             putExtra(MusicPlaybackService.EXTRA_TITLE, track.title)
             putExtra(MusicPlaybackService.EXTRA_ARTIST, track.artist)
+            putExtra(MusicPlaybackService.EXTRA_ALBUM, track.album)
             putExtra(MusicPlaybackService.EXTRA_IS_PLAYING, state.isPlaying)
+            putExtra(MusicPlaybackService.EXTRA_DURATION_MS, pos.durationMs.coerceAtLeast(track.durationMs))
+            putExtra(MusicPlaybackService.EXTRA_POSITION_MS, pos.currentPositionMs.coerceAtLeast(0L))
+            putExtra(MusicPlaybackService.EXTRA_SPEED, _soundSettings.value.playbackSpeed)
+            putExtra(MusicPlaybackService.EXTRA_ART_URI, track.albumArtUri)
+            putExtra(MusicPlaybackService.EXTRA_COVER_RES_ID, track.coverResId ?: 0)
         }
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
