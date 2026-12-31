@@ -66,6 +66,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
@@ -74,6 +75,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
@@ -97,7 +99,7 @@ fun Modifier.springPressScale(
     pressedScale: Float = 0.96f
 ): Modifier = composed {
     val isPressed by interactionSource.collectIsPressedAsState()
-    val scale by animateFloatAsState(
+    val scaleState = animateFloatAsState(
         targetValue = if (isPressed) pressedScale else 1f,
         animationSpec = spring(
             dampingRatio = 0.62f,
@@ -105,7 +107,11 @@ fun Modifier.springPressScale(
         ),
         label = "springPressScale"
     )
-    this.scale(scale)
+    this.graphicsLayer {
+        val s = scaleState.value
+        scaleX = s
+        scaleY = s
+    }
 }
 
 /**
@@ -195,18 +201,19 @@ fun TelegramSquircleIcon(
     iconSize: Dp = 20.dp,
     modifier: Modifier = Modifier
 ) {
+    val bgBrush = remember(backgroundColor) {
+        Brush.linearGradient(
+            listOf(
+                backgroundColor.copy(alpha = (backgroundColor.alpha + 0.12f).coerceAtMost(1f)),
+                backgroundColor
+            )
+        )
+    }
     Box(
         modifier = modifier
             .size(size)
             .clip(RoundedCornerShape(10.dp))
-            .background(
-                Brush.linearGradient(
-                    listOf(
-                        backgroundColor.copy(alpha = (backgroundColor.alpha + 0.12f).coerceAtMost(1f)),
-                        backgroundColor
-                    )
-                )
-            ),
+            .background(bgBrush),
         contentAlignment = Alignment.Center
     ) {
         Icon(
@@ -241,221 +248,236 @@ fun ThemeAtmosphereBackdrop(
     val atmosphere = extra.spec.atmosphere
     val showAnimatedBackdrop = !extra.ultraLiteMode && (extra.liquidGlassEnabled || atmosphere != AtmosphereStyle.NONE)
 
-    val particles = remember {
-        val rng = Random(2026)
-        List(28) {
-            AmbientParticle(
-                xFraction = rng.nextFloat(),
-                yOffset = rng.nextFloat(),
-                speed = 0.45f + rng.nextFloat() * 0.9f,
-                radiusDp = 1.6f + rng.nextFloat() * 3.1f,
-                driftAmp = 10f + rng.nextFloat() * 20f,
-                phase = rng.nextFloat() * (2f * PI.toFloat()),
-                alpha = 0.25f + rng.nextFloat() * 0.55f
-            )
-        }
+    val bgBrush = remember(extra.bgGradientTop, extra.bgGradientBottom) {
+        Brush.verticalGradient(listOf(extra.bgGradientTop, extra.bgGradientBottom))
     }
 
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    listOf(extra.bgGradientTop, extra.bgGradientBottom)
-                )
-            )
+            .background(bgBrush)
     ) {
         if (showAnimatedBackdrop) {
-            val infinite = rememberInfiniteTransition(label = "atmosphere")
-            val driftPhase by infinite.animateFloat(
-                initialValue = 0f,
-                targetValue = 1f,
-                animationSpec = infiniteRepeatable(
-                    animation = tween(durationMillis = 18000, easing = LinearEasing),
-                    repeatMode = RepeatMode.Restart
-                ),
-                label = "driftPhase"
-            )
-            val twinklePhase by infinite.animateFloat(
-                initialValue = 0f,
-                targetValue = 1f,
-                animationSpec = infiniteRepeatable(
-                    animation = tween(durationMillis = 3200, easing = FastOutSlowInEasing),
-                    repeatMode = RepeatMode.Reverse
-                ),
-                label = "twinklePhase"
-            )
-
-            Canvas(modifier = Modifier.fillMaxSize()) {
-                val w = size.width
-                val h = size.height
-
-                // Breathing ambient glow blobs behind Liquid Glass panels
-                val orbShiftX = sin(driftPhase * 2f * PI.toFloat()) * w * 0.06f
-                val orbShiftY = cos(driftPhase * 2f * PI.toFloat()) * h * 0.04f
-
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(extra.accentGlow, Color.Transparent),
-                        center = Offset(w * 0.16f + orbShiftX, h * 0.12f + orbShiftY),
-                        radius = w * 0.72f
-                    ),
-                    radius = w * 0.72f,
-                    center = Offset(w * 0.16f + orbShiftX, h * 0.12f + orbShiftY)
-                )
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(extra.secondaryGlow, Color.Transparent),
-                        center = Offset(w * 0.88f - orbShiftX, h * 0.48f - orbShiftY),
-                        radius = w * 0.68f
-                    ),
-                    radius = w * 0.68f,
-                    center = Offset(w * 0.88f - orbShiftX, h * 0.48f - orbShiftY)
-                )
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(extra.accentGlow.copy(alpha = extra.accentGlow.alpha * 0.65f), Color.Transparent),
-                        center = Offset(w * 0.42f + orbShiftX * 0.5f, h * 0.90f),
-                        radius = w * 0.64f
-                    ),
-                    radius = w * 0.64f,
-                    center = Offset(w * 0.42f + orbShiftX * 0.5f, h * 0.90f)
-                )
-
-                when (atmosphere) {
-                    AtmosphereStyle.SNOW -> {
-                        particles.forEach { p ->
-                            val yNorm = (p.yOffset + driftPhase * p.speed) % 1f
-                            val x = p.xFraction * w + sin(driftPhase * 2f * PI.toFloat() * p.speed + p.phase) * p.driftAmp
-                            val y = yNorm * h
-                            drawCircle(
-                                color = Color(0xFFE0F2FE).copy(alpha = p.alpha * 0.72f),
-                                radius = p.radiusDp.dp.toPx(),
-                                center = Offset(x, y)
-                            )
-                        }
-                    }
-
-                    AtmosphereStyle.CHRISTMAS -> {
-                        // Gentle snow
-                        particles.take(28).forEach { p ->
-                            val yNorm = (p.yOffset + driftPhase * p.speed * 0.75f) % 1f
-                            val x = p.xFraction * w + sin(driftPhase * 2f * PI.toFloat() + p.phase) * p.driftAmp * 0.8f
-                            drawCircle(
-                                color = Color(0xFFFFFBEB).copy(alpha = p.alpha * 0.55f),
-                                radius = (p.radiusDp * 0.85f).dp.toPx(),
-                                center = Offset(x, yNorm * h)
-                            )
-                        }
-                        // Festive string lights arching subtly near the top
-                        val bulbs = 9
-                        val wirePath = Path().apply {
-                            moveTo(0f, h * 0.055f)
-                            for (i in 1..bulbs) {
-                                val t = i.toFloat() / bulbs
-                                val x = t * w
-                                val sag = sin(t * PI.toFloat()) * 22.dp.toPx()
-                                lineTo(x, h * 0.055f + sag)
-                            }
-                        }
-                        drawPath(
-                            path = wirePath,
-                            color = Color(0xFF34D399).copy(alpha = 0.22f),
-                            style = Stroke(width = 1.4.dp.toPx())
+            // Static GPU-cached radial glow backdrop (zero per-frame gradient shader rebuilds!)
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .drawWithCache {
+                        val w = size.width
+                        val h = size.height
+                        val glow1 = Brush.radialGradient(
+                            colors = listOf(extra.accentGlow, Color.Transparent),
+                            center = Offset(w * 0.16f, h * 0.14f),
+                            radius = w * 0.72f
                         )
-                        val bulbColors = listOf(Color(0xFFEF4444), Color(0xFFFBBF24), Color(0xFF34D399))
-                        for (i in 1 until bulbs) {
-                            val t = i.toFloat() / bulbs
-                            val bx = t * w
-                            val by = h * 0.055f + sin(t * PI.toFloat()) * 22.dp.toPx()
-                            val pulse = if (i % 2 == 0) 0.55f + 0.45f * twinklePhase else 1f - 0.45f * twinklePhase
-                            val color = bulbColors[i % bulbColors.size]
-                            drawCircle(
-                                brush = Brush.radialGradient(
-                                    listOf(color.copy(alpha = 0.52f * pulse), Color.Transparent),
-                                    center = Offset(bx, by),
-                                    radius = 18.dp.toPx()
-                                ),
-                                radius = 18.dp.toPx(),
-                                center = Offset(bx, by)
-                            )
-                            drawCircle(
-                                color = color.copy(alpha = 0.88f * pulse),
-                                radius = 3.2.dp.toPx(),
-                                center = Offset(bx, by)
-                            )
+                        val glow2 = Brush.radialGradient(
+                            colors = listOf(extra.secondaryGlow, Color.Transparent),
+                            center = Offset(w * 0.88f, h * 0.48f),
+                            radius = w * 0.68f
+                        )
+                        val glow3 = Brush.radialGradient(
+                            colors = listOf(extra.accentGlow.copy(alpha = extra.accentGlow.alpha * 0.55f), Color.Transparent),
+                            center = Offset(w * 0.42f, h * 0.90f),
+                            radius = w * 0.60f
+                        )
+                        onDrawBehind {
+                            drawCircle(brush = glow1, radius = w * 0.72f, center = Offset(w * 0.16f, h * 0.14f))
+                            drawCircle(brush = glow2, radius = w * 0.68f, center = Offset(w * 0.88f, h * 0.48f))
+                            drawCircle(brush = glow3, radius = w * 0.60f, center = Offset(w * 0.42f, h * 0.90f))
                         }
                     }
+            )
 
-                    AtmosphereStyle.HALLOWEEN -> {
-                        // Rising spooky amber & violet embers
-                        particles.take(30).forEachIndexed { idx, p ->
-                            val yNorm = 1f - ((p.yOffset + driftPhase * p.speed * 0.7f) % 1f)
-                            val x = p.xFraction * w + cos(driftPhase * 2f * PI.toFloat() + p.phase) * p.driftAmp
-                            val emberColor = if (idx % 3 == 0) Color(0xFFA855F7) else Color(0xFFFF6B00)
-                            drawCircle(
-                                color = emberColor.copy(alpha = p.alpha * 0.48f * (0.65f + 0.35f * twinklePhase)),
-                                radius = (p.radiusDp * 0.9f).dp.toPx(),
-                                center = Offset(x, yNorm * h)
-                            )
-                        }
-                        // Minimal gliding bat silhouettes in the upper sky
-                        repeat(3) { bIdx ->
-                            val bx = (((driftPhase * (0.4f + bIdx * 0.14f) + bIdx * 0.34f) % 1.2f) - 0.1f) * w
-                            val by = h * (0.09f + bIdx * 0.055f) + sin(driftPhase * 6f * PI.toFloat() + bIdx) * 14.dp.toPx()
-                            val wingFlap = sin(driftPhase * 24f * PI.toFloat() + bIdx * 2f) * 6.dp.toPx()
-                            val s = (10 + bIdx * 2).dp.toPx()
-                            val batPath = Path().apply {
-                                moveTo(bx, by)
-                                quadraticTo(bx - s * 0.8f, by - s * 0.6f + wingFlap, bx - s * 1.5f, by + wingFlap)
-                                quadraticTo(bx - s * 0.7f, by + s * 0.15f, bx, by + s * 0.35f)
-                                quadraticTo(bx + s * 0.7f, by + s * 0.15f, bx + s * 1.5f, by + wingFlap)
-                                quadraticTo(bx + s * 0.8f, by - s * 0.6f + wingFlap, bx, by)
-                                close()
-                            }
-                            drawPath(
-                                path = batPath,
-                                color = Color(0xFF0A0510).copy(alpha = 0.55f)
-                            )
-                        }
-                    }
-
-                    AtmosphereStyle.EMBERS -> {
-                        particles.take(20).forEachIndexed { idx, p ->
-                            val yNorm = 1f - ((p.yOffset + driftPhase * p.speed * 0.6f) % 1f)
-                            val x = p.xFraction * w + sin(driftPhase * 2f * PI.toFloat() + p.phase) * p.driftAmp
-                            val c = if (idx % 2 == 0) Color(0xFFF59E0B) else Color(0xFFFB7185)
-                            drawCircle(
-                                color = c.copy(alpha = p.alpha * 0.44f),
-                                radius = (p.radiusDp * 0.85f).dp.toPx(),
-                                center = Offset(x, yNorm * h)
-                            )
-                        }
-                    }
-
-                    AtmosphereStyle.SAKURA -> {
-                        particles.take(22).forEachIndexed { idx, p ->
-                            val yNorm = (p.yOffset + driftPhase * p.speed * 0.55f) % 1f
-                            val sway = sin(driftPhase * 2f * PI.toFloat() * p.speed + p.phase) * p.driftAmp * 1.4f
-                            val x = p.xFraction * w + sway
-                            val y = yNorm * h
-                            val r = (p.radiusDp * 1.25f).dp.toPx()
-                            val petalColor = if (idx % 3 == 0) Color(0xFFFFB4A2) else Color(0xFFFF7EB6)
-                            drawOval(
-                                color = petalColor.copy(alpha = p.alpha * 0.58f),
-                                topLeft = Offset(x - r, y - r * 0.6f),
-                                size = androidx.compose.ui.geometry.Size(r * 2f, r * 1.15f)
-                            )
-                        }
-                    }
-
-                    AtmosphereStyle.AURORA, AtmosphereStyle.NONE -> Unit
-                }
+            if (atmosphere != AtmosphereStyle.NONE && atmosphere != AtmosphereStyle.AURORA) {
+                AnimatedParticlesLayer(atmosphere = atmosphere)
             }
         }
 
         content()
     }
+}
+
+@Composable
+private fun AnimatedParticlesLayer(atmosphere: AtmosphereStyle) {
+    val particles = remember {
+        val rng = Random(2026)
+        List(16) {
+            AmbientParticle(
+                xFraction = rng.nextFloat(),
+                yOffset = rng.nextFloat(),
+                speed = 0.45f + rng.nextFloat() * 0.75f,
+                radiusDp = 1.6f + rng.nextFloat() * 2.8f,
+                driftAmp = 10f + rng.nextFloat() * 16f,
+                phase = rng.nextFloat() * (2f * PI.toFloat()),
+                alpha = 0.25f + rng.nextFloat() * 0.50f
+            )
+        }
+    }
+
+    val infinite = rememberInfiniteTransition(label = "atmosphereParticles")
+    val driftPhase = infinite.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 20000, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "driftPhase"
+    )
+    val twinklePhase = infinite.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 3400, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "twinklePhase"
+    )
+
+    // Cache static wire path and bulb colors outside onDraw
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .drawWithCache {
+                val w = size.width
+                val h = size.height
+                val bulbs = 9
+                val wirePath = Path().apply {
+                    moveTo(0f, h * 0.055f)
+                    for (i in 1..bulbs) {
+                        val t = i.toFloat() / bulbs
+                        val sag = sin(t * PI.toFloat()) * 22.dp.toPx()
+                        lineTo(t * w, h * 0.055f + sag)
+                    }
+                }
+                val wireStroke = Stroke(width = 1.4.dp.toPx())
+                val bulbColors = listOf(Color(0xFFEF4444), Color(0xFFFBBF24), Color(0xFF34D399))
+                val snowColor = Color(0xFFE0F2FE)
+                val xmasSnow = Color(0xFFFFFBEB)
+                val batPath = Path()
+                val dpScale = density
+
+                onDrawBehind {
+                    val drift = driftPhase.value
+                    val twinkle = twinklePhase.value
+                    val twoPi = 2f * PI.toFloat()
+
+                    when (atmosphere) {
+                        AtmosphereStyle.SNOW -> {
+                            for (i in particles.indices) {
+                                val p = particles[i]
+                                val yNorm = (p.yOffset + drift * p.speed) % 1f
+                                val x = p.xFraction * w + sin(drift * twoPi * p.speed + p.phase) * p.driftAmp
+                                drawCircle(
+                                    color = snowColor.copy(alpha = p.alpha * 0.68f),
+                                    radius = p.radiusDp * dpScale,
+                                    center = Offset(x, yNorm * h)
+                                )
+                            }
+                        }
+
+                        AtmosphereStyle.CHRISTMAS -> {
+                            for (i in particles.indices) {
+                                val p = particles[i]
+                                val yNorm = (p.yOffset + drift * p.speed * 0.75f) % 1f
+                                val x = p.xFraction * w + sin(drift * twoPi + p.phase) * p.driftAmp * 0.8f
+                                drawCircle(
+                                    color = xmasSnow.copy(alpha = p.alpha * 0.52f),
+                                    radius = p.radiusDp * 0.85f * dpScale,
+                                    center = Offset(x, yNorm * h)
+                                )
+                            }
+                            drawPath(
+                                path = wirePath,
+                                color = Color(0xFF34D399).copy(alpha = 0.22f),
+                                style = wireStroke
+                            )
+                            for (i in 1 until bulbs) {
+                                val t = i.toFloat() / bulbs
+                                val bx = t * w
+                                val by = h * 0.055f + sin(t * PI.toFloat()) * 22f * dpScale
+                                val pulse = if (i % 2 == 0) 0.55f + 0.45f * twinkle else 1f - 0.45f * twinkle
+                                val color = bulbColors[i % bulbColors.size]
+                                drawCircle(
+                                    color = color.copy(alpha = 0.24f * pulse),
+                                    radius = 12f * dpScale,
+                                    center = Offset(bx, by)
+                                )
+                                drawCircle(
+                                    color = color.copy(alpha = 0.90f * pulse),
+                                    radius = 3.2f * dpScale,
+                                    center = Offset(bx, by)
+                                )
+                            }
+                        }
+
+                        AtmosphereStyle.HALLOWEEN -> {
+                            for (idx in particles.indices) {
+                                val p = particles[idx]
+                                val yNorm = 1f - ((p.yOffset + drift * p.speed * 0.7f) % 1f)
+                                val x = p.xFraction * w + cos(drift * twoPi + p.phase) * p.driftAmp
+                                val emberColor = if (idx % 3 == 0) Color(0xFFA855F7) else Color(0xFFFF6B00)
+                                drawCircle(
+                                    color = emberColor.copy(alpha = p.alpha * 0.46f * (0.65f + 0.35f * twinkle)),
+                                    radius = p.radiusDp * 0.9f * dpScale,
+                                    center = Offset(x, yNorm * h)
+                                )
+                            }
+                            for (bIdx in 0 until 2) {
+                                val bx = (((drift * (0.4f + bIdx * 0.14f) + bIdx * 0.38f) % 1.2f) - 0.1f) * w
+                                val by = h * (0.09f + bIdx * 0.06f) + sin(drift * 6f * PI.toFloat() + bIdx) * 14f * dpScale
+                                val wingFlap = sin(drift * 24f * PI.toFloat() + bIdx * 2f) * 6f * dpScale
+                                val s = (10 + bIdx * 2) * dpScale
+                                batPath.reset()
+                                batPath.moveTo(bx, by)
+                                batPath.quadraticTo(bx - s * 0.8f, by - s * 0.6f + wingFlap, bx - s * 1.5f, by + wingFlap)
+                                batPath.quadraticTo(bx - s * 0.7f, by + s * 0.15f, bx, by + s * 0.35f)
+                                batPath.quadraticTo(bx + s * 0.7f, by + s * 0.15f, bx + s * 1.5f, by + wingFlap)
+                                batPath.quadraticTo(bx + s * 0.8f, by - s * 0.6f + wingFlap, bx, by)
+                                batPath.close()
+                                drawPath(
+                                    path = batPath,
+                                    color = Color(0xFF0A0510).copy(alpha = 0.55f)
+                                )
+                            }
+                        }
+
+                        AtmosphereStyle.EMBERS -> {
+                            for (idx in particles.indices) {
+                                val p = particles[idx]
+                                val yNorm = 1f - ((p.yOffset + drift * p.speed * 0.6f) % 1f)
+                                val x = p.xFraction * w + sin(drift * twoPi + p.phase) * p.driftAmp
+                                val c = if (idx % 2 == 0) Color(0xFFF59E0B) else Color(0xFFFB7185)
+                                drawCircle(
+                                    color = c.copy(alpha = p.alpha * 0.42f),
+                                    radius = p.radiusDp * 0.85f * dpScale,
+                                    center = Offset(x, yNorm * h)
+                                )
+                            }
+                        }
+
+                        AtmosphereStyle.SAKURA -> {
+                            for (idx in particles.indices) {
+                                val p = particles[idx]
+                                val yNorm = (p.yOffset + drift * p.speed * 0.55f) % 1f
+                                val sway = sin(drift * twoPi * p.speed + p.phase) * p.driftAmp * 1.4f
+                                val x = p.xFraction * w + sway
+                                val y = yNorm * h
+                                val r = p.radiusDp * 1.25f * dpScale
+                                val petalColor = if (idx % 3 == 0) Color(0xFFFFB4A2) else Color(0xFFFF7EB6)
+                                drawOval(
+                                    color = petalColor.copy(alpha = p.alpha * 0.55f),
+                                    topLeft = Offset(x - r, y - r * 0.6f),
+                                    size = androidx.compose.ui.geometry.Size(r * 2f, r * 1.15f)
+                                )
+                            }
+                        }
+
+                        AtmosphereStyle.AURORA, AtmosphereStyle.NONE -> Unit
+                    }
+                }
+            }
+    )
 }
 
 /**

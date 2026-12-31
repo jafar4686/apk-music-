@@ -79,7 +79,7 @@ fun MiniPlayerBar(
                 shape = RoundedCornerShape(26.dp),
                 strong = true,
                 accentBorder = primary.copy(alpha = 0.56f),
-                elevation = 16.dp
+                elevation = 8.dp
             )
             .clickable(
                 interactionSource = interactionSource,
@@ -100,7 +100,8 @@ fun MiniPlayerBar(
                     modifier = Modifier
                         .size(48.dp)
                         .border(1.dp, Color.White.copy(alpha = 0.35f), RoundedCornerShape(14.dp)),
-                    shape = RoundedCornerShape(14.dp)
+                    shape = RoundedCornerShape(14.dp),
+                    targetSizePx = 144
                 )
                 if (playbackState.isPlaying) {
                     Box(
@@ -145,7 +146,9 @@ fun MiniPlayerBar(
                 modifier = Modifier
                     .size(48.dp)
                     .springPressScale(playInteraction, 0.88f)
-                    .shadow(10.dp, CircleShape, ambientColor = primary.copy(alpha = 0.45f))
+                    .let {
+                        if (extra.ultraLiteMode) it else it.shadow(4.dp, CircleShape, ambientColor = primary.copy(alpha = 0.4f))
+                    }
                     .clip(CircleShape)
                     .background(Brush.linearGradient(listOf(primary, secondary)))
                     .clickable(

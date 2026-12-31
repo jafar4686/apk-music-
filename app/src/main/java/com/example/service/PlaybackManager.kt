@@ -298,7 +298,7 @@ class PlaybackManager(
                         }
                     }
                 }
-                delay(180L)
+                delay(240L)
             }
         }
     }

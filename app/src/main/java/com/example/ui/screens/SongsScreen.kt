@@ -440,7 +440,8 @@ fun SongsScreen(
                                             Color.White.copy(alpha = 0.4f),
                                             RoundedCornerShape(16.dp)
                                         ),
-                                    shape = RoundedCornerShape(16.dp)
+                                    shape = RoundedCornerShape(16.dp),
+                                    targetSizePx = 200
                                 )
                             }
 
@@ -845,6 +846,7 @@ private fun FeaturedTrackCard(
             SongCoverArtView(
                 track = track,
                 shape = RoundedCornerShape(14.dp),
+                targetSizePx = 320,
                 modifier = Modifier.fillMaxSize()
             )
             if (isFavorite) {

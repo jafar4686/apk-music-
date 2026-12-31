@@ -111,11 +111,9 @@ jobs:
         files: ASD-MUSIC-v${{ steps.version.outputs.version }}.apk
         body: |
           ### ASD MUSIC v${{ steps.version.outputs.version }}
-          - **Slim & Wide Song Rows**: redesigned track rows to be compact, horizontal, and uncluttered (single-line title + compact metadata + tidy overflow menu for Play/Pause, Edit & Favorite) with zero RTL cramping
-          - **Extra 120 FPS Smoothness**: removed per-row animations/shadows/gradient allocations and memoized Liquid Glass brushes for ultra-silky scrolling
-          - **Theme-Colored Favorite Hearts**: favorite hearts dynamically follow your active theme color across the library, quick picks & full player
-          - **Big System MediaStyle Notification**: native Android media card with album artwork, live seekbar, Previous / Play-Pause / Next / Stop controls on notification shade & lock screen (API 24–35+)
-          - **Seamless In-Place App Updates**: APK header/size validation + Android PackageInstaller Session API with automatic restart & completion notification (keeps all songs & favorites)
-          - **Clearer Mini Player**: frosted backing reduces bleed-through from scrolling song titles
+          - **Major 120 FPS Smoothness Boost**: converted equalizer bars to pure draw-phase Canvas (zero layout/measure passes per frame), paused animations when stopped, moved vinyl rotation strictly inside `graphicsLayer`, and downsampled cover art thumbnails via Coil hardware bitmaps
+          - **GPU-Cached Liquid Glass & Atmosphere**: replaced per-frame full-screen radial gradient rebuilds with `drawWithCache`, isolated particle animations, cached waveform/squircle brushes, and reduced MiniPlayer shadow overhead
+          - **Slim & Wide Song Rows** + **Theme-Colored Favorite Hearts** + **Big System MediaStyle Notification**
+          - **Seamless In-Place Updates**: APK validation + Android PackageInstaller Session API (set `ANDROID_DEBUG_KEYSTORE_BASE64` secret in GitHub for consistent signing across releases)
           - Zero-secret GitHub Actions build (no Firebase required)
         generate_release_notes: true

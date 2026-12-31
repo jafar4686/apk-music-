@@ -74,6 +74,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
@@ -137,6 +138,7 @@ fun FullPlayerModal(
         SongCoverArtView(
             track = track,
             shape = RoundedCornerShape(0.dp),
+            targetSizePx = 320,
             modifier = Modifier
                 .fillMaxSize()
                 .alpha(if (extra.ultraLiteMode) 0.08f else if (extra.spec.isDark) 0.16f else 0.09f)
@@ -155,33 +157,34 @@ fun FullPlayerModal(
                 )
         )
         if (!extra.ultraLiteMode) {
-            val infinite = rememberInfiniteTransition(label = "playerGlow")
-            val glowPulse by infinite.animateFloat(
-                initialValue = 0.92f,
-                targetValue = 1.08f,
-                animationSpec = infiniteRepeatable(tween(2800, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-                label = "playerGlowPulse"
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .drawWithCache {
+                        val glowTop = Brush.radialGradient(
+                            listOf(primary.copy(alpha = 0.25f), Color.Transparent),
+                            center = Offset(size.width * 0.5f, size.height * 0.30f),
+                            radius = size.width * 0.68f
+                        )
+                        val glowSide = Brush.radialGradient(
+                            listOf(secondary.copy(alpha = 0.18f), Color.Transparent),
+                            center = Offset(size.width * 0.78f, size.height * 0.66f),
+                            radius = size.width * 0.54f
+                        )
+                        onDrawBehind {
+                            drawCircle(
+                                brush = glowTop,
+                                radius = size.width * 0.68f,
+                                center = Offset(size.width * 0.5f, size.height * 0.30f)
+                            )
+                            drawCircle(
+                                brush = glowSide,
+                                radius = size.width * 0.54f,
+                                center = Offset(size.width * 0.78f, size.height * 0.66f)
+                            )
+                        }
+                    }
             )
-            Canvas(modifier = Modifier.fillMaxSize()) {
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        listOf(primary.copy(alpha = 0.26f), Color.Transparent),
-                        center = Offset(size.width * 0.5f, size.height * 0.30f),
-                        radius = size.width * 0.68f * glowPulse
-                    ),
-                    radius = size.width * 0.68f * glowPulse,
-                    center = Offset(size.width * 0.5f, size.height * 0.30f)
-                )
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        listOf(secondary.copy(alpha = 0.18f), Color.Transparent),
-                        center = Offset(size.width * 0.78f, size.height * 0.66f),
-                        radius = size.width * 0.54f
-                    ),
-                    radius = size.width * 0.54f,
-                    center = Offset(size.width * 0.78f, size.height * 0.66f)
-                )
-            }
         }
 
         Column(
@@ -337,6 +340,7 @@ fun FullPlayerModal(
                             SongCoverArtView(
                                 track = track,
                                 shape = RoundedCornerShape(32.dp),
+                                targetSizePx = 720,
                                 modifier = Modifier.fillMaxSize()
                             )
                         }

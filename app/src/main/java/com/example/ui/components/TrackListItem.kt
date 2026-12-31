@@ -145,7 +145,8 @@ fun TrackListItem(
                 SongCoverArtView(
                     track = track,
                     modifier = Modifier.size(44.dp),
-                    shape = TrackArtShape
+                    shape = TrackArtShape,
+                    targetSizePx = 144
                 )
                 if (isCurrentTrack) {
                     Box(
