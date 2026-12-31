@@ -29,6 +29,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.BlurOn
+import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material3.Icon
@@ -62,8 +63,10 @@ import com.example.ui.theme.LocalAppThemeExtra
 fun ThemesScreen(
     selectedThemeId: AppThemeId,
     liquidGlassEnabled: Boolean,
+    ultraLiteMode: Boolean,
     onSelectTheme: (AppThemeId) -> Unit,
     onToggleLiquidGlass: (Boolean) -> Unit,
+    onToggleUltraLite: (Boolean) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -130,7 +133,7 @@ fun ThemesScreen(
                             shape = RoundedCornerShape(24.dp),
                             strong = true,
                             accentBorder = if (liquidGlassEnabled) primary else null,
-                            elevation = 8.dp
+                            elevation = if (ultraLiteMode) 0.dp else 8.dp
                         )
                         .clickable { onToggleLiquidGlass(!liquidGlassEnabled) }
                         .padding(16.dp),
@@ -226,6 +229,61 @@ fun ThemesScreen(
                                 .background(primary)
                         )
                     }
+                }
+            }
+
+            // Ultra-Smooth Anti-Lag Mode Master Card
+            item(key = "ultra_lite_toggle_card") {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .liquidGlassSurface(
+                            shape = RoundedCornerShape(24.dp),
+                            strong = true,
+                            accentBorder = if (ultraLiteMode) extra.successColor else null
+                        )
+                        .clickable { onToggleUltraLite(!ultraLiteMode) }
+                        .padding(16.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        TelegramSquircleIcon(
+                            icon = Icons.Rounded.Bolt,
+                            tint = extra.successColor,
+                            size = 44.dp,
+                            iconSize = 24.dp
+                        )
+                        Column {
+                            Text(
+                                text = "Ultra-Smooth (Anti-Lag)",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.ExtraBold
+                            )
+                            Text(
+                                text = if (ultraLiteMode) {
+                                    "ON — Pauses particles & shadows for max FPS"
+                                } else {
+                                    "OFF — Full animated theme effects active"
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                    Switch(
+                        checked = ultraLiteMode,
+                        onCheckedChange = onToggleUltraLite,
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = Color.White,
+                            checkedTrackColor = extra.successColor
+                        ),
+                        modifier = Modifier.testTag("themes_ultra_lite_switch")
+                    )
                 }
             }
 

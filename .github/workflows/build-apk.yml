@@ -111,9 +111,11 @@ jobs:
         files: ASD-MUSIC-v${{ steps.version.outputs.version }}.apk
         body: |
           ### ASD MUSIC v${{ steps.version.outputs.version }}
-          - Complete visual rebuild of the **Songs** screen with a full-bleed **Liquid Glass soundwave hero**, Quick Picks carousel, quick import tiles, and numbered track rows with live equalizer bars
-          - Rebuilt **Full Player** with ambient blurred artwork backdrop, **Artwork / Holographic Vinyl** toggle, interactive **waveform scrubber**, swipe-down dismiss, and glowing glass transport console
-          - Fresh studio-generated album artwork & enriched jewel-toned color palettes across all 8 themes
-          - Animated typewriter splash with synthesized sound effects, Telegram-style floating nav pill & grouped Settings, `.txt` batch imports, and top download notification banner
+          - **Strong Lag Reduction + Ultra-Smooth Mode**: removed heavy real-time blur in the full player, trimmed ambient GPU particle & shadow overhead, and added one-tap Anti-Lag toggles in Songs, Settings & Theme Studio
+          - **4 New Themes (12 Total)**: Emerald Forest, Cherry Blossom (falling sakura petals), Cyberpunk Neon & Arctic Frost
+          - **Custom Animated Rotary Speed Wheel (0.5×–2×)**: moved out from under the Hero card into a theme-aware dial modal
+          - **Edit Song Title & Artist**: added Pencil edit button on every track row & in the Full Player with a custom theme-aware modal (no default AlertDialog)
+          - **Multi-Platform Real Downloads**: TikTok (tikwm API), Telegram public posts (`t.me?embed=1`), Instagram, YouTube (Cobalt pool + custom extractor endpoint in Settings), direct URLs & HTML rejection guard
+          - **In-App APK Updater**: checks GitHub Releases, prompts for unknown-sources install permission, streams APK with live MB/%/speed progress, and launches the installer automatically
           - Zero-secret GitHub Actions build (no Firebase required)
         generate_release_notes: true

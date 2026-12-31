@@ -94,10 +94,10 @@ class DownloadOrchestrator(
         val extractedUrl = InstagramLinkResolver.extractFirstHttpUrl(rawUrl) ?: return null
         if (!InstagramLinkResolver.isSafeHttpUrl(extractedUrl)) return null
 
-        val isInsta = InstagramLinkResolver.isInstagramUrl(extractedUrl)
-        val sourceType = if (isInsta) DownloadSource.INSTAGRAM else DownloadSource.DIRECT_URL
+        val sourceType = InstagramLinkResolver.detectSource(extractedUrl)
+        val defaultArtist = InstagramLinkResolver.defaultArtistFor(sourceType)
         val resolvedTitle = title.trim().ifBlank { InstagramLinkResolver.decodeTitleFromUrl(extractedUrl) }
-        val resolvedArtist = artist.trim().ifBlank { if (isInsta) "Instagram" else "Web Audio" }
+        val resolvedArtist = artist.trim().ifBlank { defaultArtist }
 
         val task = DownloadTask(
             id = "dl_${UUID.randomUUID().toString().take(8)}",
@@ -287,6 +287,7 @@ class DownloadOrchestrator(
             var extensionHint = "mp3"
             var resolvedTitle = snapshot.title
             var resolvedArtist = snapshot.artist
+            var resolvedReferer: String? = null
 
             if (mediaUrl.isNullOrBlank()) {
                 mutateTasks(persist = true) { list ->
@@ -310,10 +311,14 @@ class DownloadOrchestrator(
                     is ResolveResult.Success -> {
                         mediaUrl = result.media.mediaUrl
                         extensionHint = result.media.extensionHint
-                        if (snapshot.title.startsWith("Instagram Audio") || snapshot.title.startsWith("Web Audio")) {
+                        resolvedReferer = result.media.referer
+                        val isDefaultTitle = snapshot.title.endsWith("Audio") || snapshot.title.startsWith("Web Audio")
+                        if (isDefaultTitle) {
                             result.media.suggestedTitle?.let { resolvedTitle = it }
                         }
-                        if (snapshot.artist == "Instagram" && !result.media.suggestedArtist.isNullOrBlank()) {
+                        if (snapshot.artist == InstagramLinkResolver.defaultArtistFor(snapshot.sourceType) &&
+                            !result.media.suggestedArtist.isNullOrBlank()
+                        ) {
                             resolvedArtist = result.media.suggestedArtist
                         }
                         mutateTasks(persist = true) { list ->
@@ -371,6 +376,7 @@ class DownloadOrchestrator(
                 mediaUrl = mediaUrl.orEmpty(),
                 title = resolvedTitle,
                 extensionHint = extensionHint,
+                referer = resolvedReferer,
                 onProgress = { progress ->
                     val shouldPersist = System.currentTimeMillis() - lastDiskPersistMs > 2000L
                     if (shouldPersist) {

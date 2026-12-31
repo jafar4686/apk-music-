@@ -16,15 +16,18 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Save
+import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -37,13 +40,18 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.download.formatBytes
+import com.example.download.formatSpeed
+import com.example.model.AppUpdateDownloadState
 import com.example.ui.theme.LocalAppThemeExtra
+import com.example.update.AppReleaseInfo
 import com.example.update.AppUpdateUiState
 
 @Composable
@@ -51,8 +59,11 @@ fun AppUpdatesCard(
     currentVersion: String,
     repoSlug: String,
     updateState: AppUpdateUiState,
+    downloadState: AppUpdateDownloadState,
     onSaveRepoSlug: (String) -> Unit,
     onCheckForUpdates: (String) -> Unit,
+    onStartInAppUpdate: (AppReleaseInfo) -> Unit,
+    onCancelInAppUpdate: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -132,7 +143,8 @@ fun AppUpdatesCard(
         ) {
             Button(
                 onClick = { onCheckForUpdates(repoInput) },
-                enabled = updateState !is AppUpdateUiState.Checking,
+                enabled = updateState !is AppUpdateUiState.Checking &&
+                    downloadState !is AppUpdateDownloadState.Downloading,
                 shape = RoundedCornerShape(14.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = primary),
                 modifier = Modifier
@@ -218,30 +230,177 @@ fun AppUpdatesCard(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
-                        Text(
-                            text = "Install directly over the current app to keep all your songs, favorites, and play counts.",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Button(
-                            onClick = {
-                                val url = release.primaryDownloadUrl
-                                if (url.startsWith("https://")) {
-                                    runCatching {
-                                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+
+                        when (downloadState) {
+                            is AppUpdateDownloadState.PermissionRequired -> {
+                                Surface(
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = primary.copy(alpha = 0.14f),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(10.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Icon(Icons.Rounded.Security, contentDescription = null, tint = primary)
+                                        Text(
+                                            text = "Allow \"Install unknown apps\" permission, then return here to auto-download the update.",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = MaterialTheme.colorScheme.onSurface
+                                        )
                                     }
                                 }
-                            },
-                            colors = ButtonDefaults.buttonColors(containerColor = extra.successColor),
-                            shape = RoundedCornerShape(14.dp),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(48.dp)
-                                .testTag("settings_download_update_button")
-                        ) {
-                            Icon(Icons.Rounded.Download, contentDescription = null)
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("Download Update (${release.versionTag})", fontWeight = FontWeight.Bold)
+                                Button(
+                                    onClick = { onStartInAppUpdate(release) },
+                                    colors = ButtonDefaults.buttonColors(containerColor = primary),
+                                    shape = RoundedCornerShape(14.dp),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(48.dp)
+                                        .testTag("settings_grant_install_permission_button")
+                                ) {
+                                    Icon(Icons.Rounded.Security, contentDescription = null)
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text("Grant Permission & Update", fontWeight = FontWeight.Bold)
+                                }
+                            }
+
+                            is AppUpdateDownloadState.Downloading -> {
+                                val pct = downloadState.progressFraction?.let { (it * 100).toInt() }
+                                val label = buildString {
+                                    append("Downloading ${formatBytes(downloadState.downloadedBytes)}")
+                                    if (downloadState.totalBytes > 0L) {
+                                        append(" / ${formatBytes(downloadState.totalBytes)}")
+                                    }
+                                    if (pct != null) append("  ($pct%)")
+                                }
+                                Text(
+                                    text = label,
+                                    style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                                    fontWeight = FontWeight.Bold,
+                                    color = extra.successColor
+                                )
+                                if (downloadState.progressFraction != null) {
+                                    LinearProgressIndicator(
+                                        progress = { downloadState.progressFraction!! },
+                                        color = extra.successColor,
+                                        trackColor = extra.successColor.copy(alpha = 0.2f),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(7.dp)
+                                            .clip(RoundedCornerShape(50))
+                                    )
+                                } else {
+                                    LinearProgressIndicator(
+                                        color = extra.successColor,
+                                        trackColor = extra.successColor.copy(alpha = 0.2f),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(7.dp)
+                                            .clip(RoundedCornerShape(50))
+                                    )
+                                }
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = if (downloadState.speedBytesPerSec > 0L) {
+                                            formatSpeed(downloadState.speedBytesPerSec)
+                                        } else {
+                                            "Starting stream..."
+                                        },
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    OutlinedButton(
+                                        onClick = onCancelInAppUpdate,
+                                        shape = RoundedCornerShape(12.dp),
+                                        modifier = Modifier
+                                            .height(48.dp)
+                                            .testTag("settings_cancel_update_button")
+                                    ) {
+                                        Icon(Icons.Rounded.Close, contentDescription = null, modifier = Modifier.size(16.dp))
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text("Cancel", fontWeight = FontWeight.Bold)
+                                    }
+                                }
+                            }
+
+                            is AppUpdateDownloadState.Installing -> {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    modifier = Modifier.padding(vertical = 4.dp)
+                                ) {
+                                    CircularProgressIndicator(
+                                        color = extra.successColor,
+                                        strokeWidth = 2.5.dp,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                    Text(
+                                        text = "Opening installer... Return to ASD MUSIC after installing.",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = extra.successColor
+                                    )
+                                }
+                            }
+
+                            is AppUpdateDownloadState.Error -> {
+                                Text(
+                                    text = downloadState.message,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = extra.dangerColor
+                                )
+                                Button(
+                                    onClick = { onStartInAppUpdate(release) },
+                                    colors = ButtonDefaults.buttonColors(containerColor = extra.successColor),
+                                    shape = RoundedCornerShape(14.dp),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(48.dp)
+                                        .testTag("settings_retry_update_button")
+                                ) {
+                                    Icon(Icons.Rounded.Refresh, contentDescription = null)
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text("Retry Update Download", fontWeight = FontWeight.Bold)
+                                }
+                            }
+
+                            AppUpdateDownloadState.Idle -> {
+                                Text(
+                                    text = "Downloads inside the app, asks install permission if needed, and launches the updater automatically.",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Button(
+                                    onClick = {
+                                        if (!release.apkDownloadUrl.isNullOrBlank()) {
+                                            onStartInAppUpdate(release)
+                                        } else {
+                                            val url = release.primaryDownloadUrl
+                                            if (url.startsWith("https://")) {
+                                                runCatching {
+                                                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                                                }
+                                            }
+                                        }
+                                    },
+                                    colors = ButtonDefaults.buttonColors(containerColor = extra.successColor),
+                                    shape = RoundedCornerShape(14.dp),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(48.dp)
+                                        .testTag("settings_download_update_button")
+                                ) {
+                                    Icon(Icons.Rounded.Download, contentDescription = null)
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text("Download & Install (${release.versionTag})", fontWeight = FontWeight.Bold)
+                                }
+                            }
                         }
                     }
                 }

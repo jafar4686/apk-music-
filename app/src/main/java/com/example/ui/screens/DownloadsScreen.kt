@@ -394,7 +394,7 @@ fun DownloadsScreen(
                         )
                         Text(
                             text = if (tasks.isEmpty()) {
-                                "Paste an Instagram Reel or audio link, or import a .txt file with one URL per line. Downloads resume automatically if you go offline."
+                                "Paste an Instagram, TikTok, YouTube, Telegram, or direct audio link — or import a .txt file. Downloads resume automatically offline."
                             } else {
                                 "Try another filter chip above to view your queued or completed tracks."
                             },
@@ -535,13 +535,19 @@ private fun DownloadTaskCard(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    val srcColor = if (isInsta) extra.dangerColor else primary
+                    val (srcLabel, srcColor) = when (task.sourceType) {
+                        DownloadSource.INSTAGRAM -> "Instagram" to androidx.compose.ui.graphics.Color(0xFFE1306C)
+                        DownloadSource.TIKTOK -> "TikTok" to androidx.compose.ui.graphics.Color(0xFF00D2C6)
+                        DownloadSource.YOUTUBE -> "YouTube" to androidx.compose.ui.graphics.Color(0xFFFF3B30)
+                        DownloadSource.TELEGRAM -> "Telegram" to androidx.compose.ui.graphics.Color(0xFF2AABEE)
+                        DownloadSource.DIRECT_URL -> "Audio URL" to primary
+                    }
                     Surface(
                         shape = RoundedCornerShape(6.dp),
                         color = srcColor.copy(alpha = 0.14f)
                     ) {
                         Text(
-                            text = if (isInsta) "Instagram" else "Audio URL",
+                            text = srcLabel,
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
                             color = srcColor,

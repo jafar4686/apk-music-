@@ -70,6 +70,7 @@ import androidx.compose.ui.unit.dp
 import com.example.BuildConfig
 import com.example.R
 import com.example.download.formatSpeed
+import com.example.model.AppUpdateDownloadState
 import com.example.model.DownloadPreferences
 import com.example.model.DownloadSummary
 import com.example.model.Track
@@ -77,22 +78,26 @@ import com.example.ui.components.AppUpdatesCard
 import com.example.ui.components.TelegramSquircleIcon
 import com.example.ui.components.liquidGlassSurface
 import com.example.ui.theme.LocalAppThemeExtra
+import com.example.update.AppReleaseInfo
 import com.example.update.AppUpdateUiState
 
 @Composable
 fun SettingsScreen(
     liquidGlassEnabled: Boolean,
+    ultraLiteMode: Boolean,
     autoPlayNext: Boolean,
     downloadPreferences: DownloadPreferences,
     downloadSummary: DownloadSummary,
     updateRepoSlug: String,
     updateState: AppUpdateUiState,
+    updateDownloadState: AppUpdateDownloadState,
     totalPlayCount: Int,
     tracks: List<Track>,
     onOpenThemes: () -> Unit,
     onOpenDownloads: () -> Unit,
     onImportTxtUri: (Uri) -> Unit,
     onToggleLiquidGlass: (Boolean) -> Unit,
+    onToggleUltraLite: (Boolean) -> Unit,
     onToggleAutoPlayNext: (Boolean) -> Unit,
     onSetWifiOnly: (Boolean) -> Unit,
     onSetAutoResume: (Boolean) -> Unit,
@@ -100,6 +105,8 @@ fun SettingsScreen(
     onSaveExtractorApiUrl: (String) -> Unit,
     onSaveUpdateRepoSlug: (String) -> Unit,
     onCheckForUpdates: (String) -> Unit,
+    onStartInAppUpdate: (AppReleaseInfo) -> Unit,
+    onCancelInAppUpdate: () -> Unit,
     onResetPlayCounts: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -185,7 +192,7 @@ fun SettingsScreen(
                         icon = Icons.Rounded.Palette,
                         iconTint = primary,
                         title = "Theme Studio",
-                        subtitle = "Halloween, Winter Snow, Christmas & 5 more",
+                        subtitle = "12 themes: Sakura, Emerald, Cyberpunk, Arctic & more",
                         badgeText = extra.spec.title,
                         badgeColor = primary,
                         onClick = onOpenThemes,
@@ -207,6 +214,23 @@ fun SettingsScreen(
                         checkedTrackColor = primary,
                         onCheckedChange = onToggleLiquidGlass,
                         testTag = "settings_liquid_glass_switch"
+                    )
+
+                    SettingsDivider()
+
+                    SettingsSwitchRow(
+                        icon = Icons.Rounded.Bolt,
+                        iconTint = extra.successColor,
+                        title = "Ultra-Smooth Mode (Anti-Lag)",
+                        subtitle = if (ultraLiteMode) {
+                            "MAX FPS: particles, ambient glow & shadows paused"
+                        } else {
+                            "Tap to reduce lag dramatically on any device"
+                        },
+                        checked = ultraLiteMode,
+                        checkedTrackColor = extra.successColor,
+                        onCheckedChange = onToggleUltraLite,
+                        testTag = "settings_ultra_lite_switch"
                     )
                 }
             }
@@ -235,7 +259,7 @@ fun SettingsScreen(
                         } else if (downloadSummary.badgeCount > 0) {
                             "${downloadSummary.badgeCount} waiting — resumes automatically"
                         } else {
-                            "Offline resumable queue & Instagram links"
+                            "Instagram, TikTok, YouTube, Telegram & offline queue"
                         },
                         badgeText = if (downloadSummary.badgeCount > 0) {
                             downloadSummary.badgeCount.coerceAtMost(99).toString()
@@ -519,8 +543,11 @@ fun SettingsScreen(
                     currentVersion = BuildConfig.VERSION_NAME,
                     repoSlug = updateRepoSlug,
                     updateState = updateState,
+                    downloadState = updateDownloadState,
                     onSaveRepoSlug = onSaveUpdateRepoSlug,
-                    onCheckForUpdates = onCheckForUpdates
+                    onCheckForUpdates = onCheckForUpdates,
+                    onStartInAppUpdate = onStartInAppUpdate,
+                    onCancelInAppUpdate = onCancelInAppUpdate
                 )
             }
 
@@ -548,7 +575,7 @@ fun SettingsScreen(
                             fontWeight = FontWeight.ExtraBold
                         )
                         Text(
-                            text = "• Animated typewriter splash screen with real synthesized typing & entry chime sounds\n• Telegram-style floating Liquid Glass navigation pill & grouped Settings\n• Theme Studio with 8 animated themes: Halloween, Winter Snow, Christmas & more\n• Toggle Liquid Glass Mode ON/OFF anytime\n• Numbered tracks list (01, 02, 03...) with smooth spring player transitions\n• Import .txt files of links + Dynamic-Island top download notification banner",
+                            text = "• Ultra-Smooth Anti-Lag Mode + GPU-optimized player (no heavy blur lag)\n• 4 new themes (12 total): Emerald Forest, Cherry Blossom, Cyberpunk Neon, Arctic Frost\n• Custom animated Rotary Speed Wheel modal (0.5× to 2×)\n• Pencil edit button & custom theme-aware Edit Song modal\n• Multi-platform downloads: TikTok, Telegram, Instagram, YouTube & direct URLs\n• In-app APK updater with install permission prompt & live progress",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )

@@ -5,8 +5,10 @@ import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import android.content.Intent
 import com.example.AppContainer
 import com.example.BuildConfig
+import com.example.model.AppUpdateDownloadState
 import com.example.model.DownloadPreferences
 import com.example.model.DownloadStatus
 import com.example.model.DownloadSummary
@@ -19,7 +21,9 @@ import com.example.model.Track
 import com.example.service.PlaybackControllerBridge
 import com.example.service.PlaybackManager
 import com.example.ui.theme.AppThemeId
+import com.example.update.AppReleaseInfo
 import com.example.update.AppUpdateChecker
+import com.example.update.AppUpdateInstaller
 import com.example.update.AppUpdateUiState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -44,6 +48,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
     private val repository = container.musicRepository
     private val orchestrator = container.downloadOrchestrator
     private val updateChecker = AppUpdateChecker()
+    private val updateInstaller = AppUpdateInstaller(application)
 
     private val playbackManager = PlaybackManager(
         context = application,
@@ -58,6 +63,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
     val isDarkMode: StateFlow<Boolean> = repository.isDarkMode
     val appThemeId: StateFlow<AppThemeId> = repository.appThemeId
     val liquidGlassEnabled: StateFlow<Boolean> = repository.liquidGlassEnabled
+    val ultraLiteMode: StateFlow<Boolean> = repository.ultraLiteMode
     val tracks: StateFlow<List<Track>> = repository.tracks
     val favoriteTrackIds: StateFlow<Set<String>> = repository.favoriteTrackIds
     val totalPlayCount: StateFlow<Int> = repository.totalPlayCount
@@ -73,11 +79,26 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
     private val _updateState = MutableStateFlow<AppUpdateUiState>(AppUpdateUiState.Idle)
     val updateState: StateFlow<AppUpdateUiState> = _updateState.asStateFlow()
 
+    private val _updateDownloadState = MutableStateFlow<AppUpdateDownloadState>(AppUpdateDownloadState.Idle)
+    val updateDownloadState: StateFlow<AppUpdateDownloadState> = _updateDownloadState.asStateFlow()
+
+    private val _pendingInstallPermissionRequest = MutableStateFlow<Intent?>(null)
+    val pendingInstallPermissionRequest: StateFlow<Intent?> = _pendingInstallPermissionRequest.asStateFlow()
+
+    private var pendingUpdateRelease: AppReleaseInfo? = null
+    private var updateDownloadJob: Job? = null
+
     private val _currentScreen = MutableStateFlow(AppScreen.SONGS)
     val currentScreen: StateFlow<AppScreen> = _currentScreen.asStateFlow()
 
     private val _showAddSongDialog = MutableStateFlow(false)
     val showAddSongDialog: StateFlow<Boolean> = _showAddSongDialog.asStateFlow()
+
+    private val _showSpeedWheel = MutableStateFlow(false)
+    val showSpeedWheel: StateFlow<Boolean> = _showSpeedWheel.asStateFlow()
+
+    private val _editingTrack = MutableStateFlow<Track?>(null)
+    val editingTrack: StateFlow<Track?> = _editingTrack.asStateFlow()
 
     private val _sharedUrlDraft = MutableStateFlow("")
     val sharedUrlDraft: StateFlow<String> = _sharedUrlDraft.asStateFlow()
@@ -251,6 +272,37 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setLiquidGlassEnabled(enabled: Boolean) {
         repository.setLiquidGlassEnabled(enabled)
+    }
+
+    fun setUltraLiteMode(enabled: Boolean) {
+        repository.setUltraLiteMode(enabled)
+        _snackMessage.value = if (enabled) {
+            "Ultra-Smooth Anti-Lag Mode ON"
+        } else {
+            "Full Visual Effects ON"
+        }
+    }
+
+    fun openSpeedWheel() {
+        _showSpeedWheel.value = true
+    }
+
+    fun closeSpeedWheel() {
+        _showSpeedWheel.value = false
+    }
+
+    fun openEditTrack(track: Track) {
+        _editingTrack.value = track
+    }
+
+    fun closeEditTrack() {
+        _editingTrack.value = null
+    }
+
+    fun saveTrackEdit(trackId: String, newTitle: String, newArtist: String) {
+        repository.updateTrackMetadata(trackId, newTitle, newArtist)
+        _editingTrack.value = null
+        _snackMessage.value = "Updated \"$newTitle\""
     }
 
     fun setAutoPlayNext(enabled: Boolean) {
@@ -499,10 +551,71 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
         }
         viewModelScope.launch {
             _updateState.value = AppUpdateUiState.Checking
+            _updateDownloadState.value = AppUpdateDownloadState.Idle
             _updateState.value = updateChecker.checkLatestRelease(
                 rawRepoInput = rawRepo,
                 currentVersionName = BuildConfig.VERSION_NAME
             )
+        }
+    }
+
+    fun startInAppUpdate(release: AppReleaseInfo) {
+        val apkUrl = release.apkDownloadUrl
+        if (apkUrl.isNullOrBlank()) {
+            _updateDownloadState.value = AppUpdateDownloadState.Error("No APK asset attached to this release.")
+            return
+        }
+        pendingUpdateRelease = release
+        if (!updateInstaller.canInstallPackages()) {
+            _updateDownloadState.value = AppUpdateDownloadState.PermissionRequired
+            _pendingInstallPermissionRequest.value = updateInstaller.buildInstallPermissionIntent()
+            return
+        }
+        beginApkDownload(release)
+    }
+
+    fun consumePendingInstallPermissionRequest() {
+        _pendingInstallPermissionRequest.value = null
+    }
+
+    fun onInstallPermissionResult() {
+        val release = pendingUpdateRelease ?: return
+        if (updateInstaller.canInstallPackages()) {
+            beginApkDownload(release)
+        } else {
+            _updateDownloadState.value = AppUpdateDownloadState.PermissionRequired
+            _snackMessage.value = "Allow install permission to download & apply the update."
+        }
+    }
+
+    fun cancelInAppUpdate() {
+        updateDownloadJob?.cancel()
+        updateDownloadJob = null
+        _updateDownloadState.value = AppUpdateDownloadState.Idle
+    }
+
+    private fun beginApkDownload(release: AppReleaseInfo) {
+        val apkUrl = release.apkDownloadUrl ?: return
+        updateDownloadJob?.cancel()
+        updateDownloadJob = viewModelScope.launch {
+            val result = updateInstaller.downloadAndPrepareApk(
+                apkUrl = apkUrl,
+                expectedSizeBytes = release.apkSizeBytes,
+                onProgress = { state -> _updateDownloadState.value = state }
+            )
+            result.onSuccess { file ->
+                _updateDownloadState.value = AppUpdateDownloadState.Installing
+                val launched = updateInstaller.launchApkInstaller(file)
+                if (!launched) {
+                    _updateDownloadState.value = AppUpdateDownloadState.Error(
+                        "Downloaded APK, but could not launch the installer automatically."
+                    )
+                }
+            }.onFailure { err ->
+                _updateDownloadState.value = AppUpdateDownloadState.Error(
+                    err.message ?: "Failed to download update."
+                )
+            }
         }
     }
 

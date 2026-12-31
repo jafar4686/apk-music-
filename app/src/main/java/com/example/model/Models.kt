@@ -51,6 +51,9 @@ data class SoundSettings(
 
 enum class DownloadSource {
     INSTAGRAM,
+    TIKTOK,
+    YOUTUBE,
+    TELEGRAM,
     DIRECT_URL
 }
 
@@ -135,3 +138,22 @@ data class TopDownloadBannerState(
     val isError: Boolean = false,
     val badgeCount: Int = 0
 )
+
+sealed class AppUpdateDownloadState {
+    data object Idle : AppUpdateDownloadState()
+    data object PermissionRequired : AppUpdateDownloadState()
+    data class Downloading(
+        val downloadedBytes: Long,
+        val totalBytes: Long,
+        val speedBytesPerSec: Long
+    ) : AppUpdateDownloadState() {
+        val progressFraction: Float?
+            get() = if (totalBytes > 0L) {
+                (downloadedBytes.toFloat() / totalBytes.toFloat()).coerceIn(0f, 1f)
+            } else {
+                null
+            }
+    }
+    data object Installing : AppUpdateDownloadState()
+    data class Error(val message: String) : AppUpdateDownloadState()
+}

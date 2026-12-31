@@ -36,15 +36,16 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AddLink
 import androidx.compose.material.icons.rounded.AudioFile
+import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Equalizer
 import androidx.compose.material.icons.rounded.Favorite
-import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -81,7 +82,6 @@ import com.example.model.Track
 import com.example.model.TrackFilter
 import com.example.ui.components.AnimatedEqualizerBars
 import com.example.ui.components.SongCoverArtView
-import com.example.ui.components.SpeedAdjustmentBar
 import com.example.ui.components.TelegramSquircleIcon
 import com.example.ui.components.TrackListItem
 import com.example.ui.components.liquidGlassSurface
@@ -98,7 +98,10 @@ fun SongsScreen(
     favoriteTrackIds: Set<String>,
     totalPlayCount: Int,
     playbackSpeed: Float,
-    onSetPlaybackSpeed: (Float) -> Unit,
+    ultraLiteMode: Boolean,
+    onToggleUltraLite: () -> Unit,
+    onOpenSpeedWheel: () -> Unit,
+    onEditTrack: (Track) -> Unit,
     onRequestPermissions: () -> Unit,
     onPlayTrack: (Track, List<Track>) -> Unit,
     onTogglePlayPause: () -> Unit,
@@ -212,29 +215,62 @@ fun SongsScreen(
                         }
                     }
 
-                    Surface(
-                        shape = RoundedCornerShape(50),
-                        color = primary.copy(alpha = 0.14f),
-                        border = BorderStroke(1.dp, primary.copy(alpha = 0.35f)),
-                        modifier = Modifier.testTag("header_total_plays_badge")
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        val boostInteraction = remember { MutableInteractionSource() }
+                        Surface(
+                            shape = CircleShape,
+                            color = if (ultraLiteMode) extra.successColor.copy(alpha = 0.22f) else extra.glassSurfaceStrong,
+                            border = BorderStroke(
+                                1.dp,
+                                if (ultraLiteMode) extra.successColor else MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)
+                            ),
+                            modifier = Modifier
+                                .size(48.dp)
+                                .springPressScale(boostInteraction, 0.90f)
+                                .clickable(
+                                    interactionSource = boostInteraction,
+                                    indication = null,
+                                    onClick = onToggleUltraLite
+                                )
+                                .testTag("header_anti_lag_toggle")
                         ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Equalizer,
-                                contentDescription = null,
-                                tint = primary,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Text(
-                                text = "$totalPlayCount plays",
-                                style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
-                                fontWeight = FontWeight.ExtraBold,
-                                color = primary
-                            )
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Bolt,
+                                    contentDescription = if (ultraLiteMode) "Disable ultra-smooth mode" else "Enable ultra-smooth anti-lag mode",
+                                    tint = if (ultraLiteMode) extra.successColor else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                            }
+                        }
+
+                        Surface(
+                            shape = RoundedCornerShape(50),
+                            color = primary.copy(alpha = 0.14f),
+                            border = BorderStroke(1.dp, primary.copy(alpha = 0.35f)),
+                            modifier = Modifier.testTag("header_total_plays_badge")
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Equalizer,
+                                    contentDescription = null,
+                                    tint = primary,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Text(
+                                    text = "$totalPlayCount",
+                                    style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = primary
+                                )
+                            }
                         }
                     }
                 }
@@ -251,12 +287,14 @@ fun SongsScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .springPressScale(heroInteraction, 0.985f)
-                        .shadow(
-                            elevation = 18.dp,
-                            shape = RoundedCornerShape(28.dp),
-                            ambientColor = primary.copy(alpha = 0.45f),
-                            spotColor = secondary.copy(alpha = 0.45f)
-                        )
+                        .let {
+                            if (extra.ultraLiteMode) it else it.shadow(
+                                elevation = 12.dp,
+                                shape = RoundedCornerShape(28.dp),
+                                ambientColor = primary.copy(alpha = 0.40f),
+                                spotColor = secondary.copy(alpha = 0.40f)
+                            )
+                        }
                         .clip(RoundedCornerShape(28.dp))
                         .border(
                             width = 1.2.dp,
@@ -346,26 +384,37 @@ fun SongsScreen(
                                 }
                             }
 
+                            val speedInteraction = remember { MutableInteractionSource() }
                             Surface(
                                 shape = RoundedCornerShape(50),
-                                color = Color.Black.copy(alpha = 0.32f)
+                                color = Color.Black.copy(alpha = 0.44f),
+                                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.34f)),
+                                modifier = Modifier
+                                    .height(48.dp)
+                                    .springPressScale(speedInteraction, 0.92f)
+                                    .clickable(
+                                        interactionSource = speedInteraction,
+                                        indication = null,
+                                        onClick = onOpenSpeedWheel
+                                    )
+                                    .testTag("hero_speed_wheel_button")
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+                                    modifier = Modifier.padding(horizontal = 12.dp),
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Rounded.GraphicEq,
-                                        contentDescription = null,
-                                        tint = Color.White.copy(alpha = 0.9f),
-                                        modifier = Modifier.size(14.dp)
+                                        imageVector = Icons.Rounded.Speed,
+                                        contentDescription = "Open playback speed wheel",
+                                        tint = Color.White,
+                                        modifier = Modifier.size(16.dp)
                                     )
                                     Text(
-                                        text = if (playbackSpeed == 1.0f) "1.0x" else "${playbackSpeed}x",
-                                        style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                                        text = if (playbackSpeed % 1f == 0f) "${playbackSpeed.toInt()}×" else "${playbackSpeed}×",
+                                        style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
                                         color = Color.White,
-                                        fontWeight = FontWeight.Bold
+                                        fontWeight = FontWeight.ExtraBold
                                     )
                                 }
                             }
@@ -472,20 +521,7 @@ fun SongsScreen(
                 }
             }
 
-            // 3. Compact Glass Speed Strip
-            item(key = "quick_speed_strip") {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .liquidGlassSurface(shape = RoundedCornerShape(18.dp))
-                        .padding(horizontal = 10.dp, vertical = 8.dp)
-                ) {
-                    SpeedAdjustmentBar(
-                        playbackSpeed = playbackSpeed,
-                        onSetPlaybackSpeed = onSetPlaybackSpeed
-                    )
-                }
-            }
+            // Speed moved into animated Speed Wheel modal (opened from Hero pill or Full Player)
 
             // 4. Quick Import Action Tiles (Pick File / Import .txt / Instagram URL)
             item(key = "quick_actions_row") {
@@ -713,7 +749,8 @@ fun SongsScreen(
                         onPlayPauseClick = {
                             if (isCurrent) onTogglePlayPause() else onPlayTrack(track, filteredTracks)
                         },
-                        onToggleFavorite = { onToggleFavorite(track.id) }
+                        onToggleFavorite = { onToggleFavorite(track.id) },
+                        onEditClick = { onEditTrack(track) }
                     )
                 }
             }

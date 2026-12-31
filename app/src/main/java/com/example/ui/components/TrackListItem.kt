@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.Pause
@@ -51,6 +52,7 @@ fun TrackListItem(
     onClick: () -> Unit,
     onPlayPauseClick: () -> Unit,
     onToggleFavorite: () -> Unit,
+    onEditClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val extra = LocalAppThemeExtra.current
@@ -75,7 +77,7 @@ fun TrackListItem(
                 shape = RoundedCornerShape(22.dp),
                 strong = isCurrentTrack,
                 accentBorder = if (isCurrentTrack) primary.copy(alpha = 0.7f) else null,
-                elevation = if (isCurrentTrack) 10.dp else 0.dp
+                elevation = if (isCurrentTrack && !extra.ultraLiteMode) 8.dp else 0.dp
             )
             .clickable(
                 interactionSource = interactionSource,
@@ -178,6 +180,18 @@ fun TrackListItem(
                     color = if (isCurrentTrack) primary else secondary.copy(alpha = 0.9f)
                 )
             }
+        }
+
+        IconButton(
+            onClick = onEditClick,
+            modifier = Modifier.testTag("edit_btn_${track.id}")
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Edit,
+                contentDescription = "Edit ${track.title}",
+                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.78f),
+                modifier = Modifier.size(20.dp)
+            )
         }
 
         IconButton(

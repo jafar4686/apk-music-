@@ -72,6 +72,7 @@ class ParallelDownloadEngine(context: Context) {
         mediaUrl: String,
         title: String,
         extensionHint: String,
+        referer: String? = null,
         onProgress: (DownloadProgressUpdate) -> Unit
     ): DownloadOutcome = withContext(Dispatchers.IO) {
         val safeId = sanitizeFileToken(taskId)
@@ -91,7 +92,7 @@ class ParallelDownloadEngine(context: Context) {
         }
 
         val probe = try {
-            probeRemoteFile(mediaUrl)
+            probeRemoteFile(mediaUrl, referer)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -115,6 +116,7 @@ class ParallelDownloadEngine(context: Context) {
                     totalBytes = totalBytes,
                     partFolder = partFolder,
                     destinationFile = destinationFile,
+                    referer = referer,
                     onProgress = onProgress
                 )
             } else {
@@ -124,6 +126,7 @@ class ParallelDownloadEngine(context: Context) {
                     acceptsRanges = probe.acceptsRanges,
                     partFolder = partFolder,
                     destinationFile = destinationFile,
+                    referer = referer,
                     onProgress = onProgress
                 )
             }
@@ -152,6 +155,7 @@ class ParallelDownloadEngine(context: Context) {
         totalBytes: Long,
         partFolder: File,
         destinationFile: File,
+        referer: String?,
         onProgress: (DownloadProgressUpdate) -> Unit
     ): DownloadOutcome = coroutineScope {
         val segmentCount = if (totalBytes >= LARGE_PARALLEL_BYTES) MAX_SEGMENTS else 3
@@ -192,14 +196,14 @@ class ParallelDownloadEngine(context: Context) {
                 }
 
                 val resumeStart = start + existing
-                val request = Request.Builder()
+                val reqBuilder = Request.Builder()
                     .url(mediaUrl)
                     .header("Range", "bytes=$resumeStart-$end")
                     .header("User-Agent", USER_AGENT)
                     .get()
-                    .build()
+                if (!referer.isNullOrBlank()) reqBuilder.header("Referer", referer)
 
-                httpClient.newCall(request).execute().use { response ->
+                httpClient.newCall(reqBuilder.build()).execute().use { response ->
                     if (!response.isSuccessful && response.code != 206) {
                         throw IOException("Server returned HTTP ${response.code} for segment ${index + 1}")
                     }
@@ -263,6 +267,7 @@ class ParallelDownloadEngine(context: Context) {
         acceptsRanges: Boolean,
         partFolder: File,
         destinationFile: File,
+        referer: String?,
         onProgress: (DownloadProgressUpdate) -> Unit
     ): DownloadOutcome = coroutineScope {
         val partFile = File(partFolder, "single.part")
@@ -276,6 +281,7 @@ class ParallelDownloadEngine(context: Context) {
             .url(mediaUrl)
             .header("User-Agent", USER_AGENT)
             .get()
+        if (!referer.isNullOrBlank()) reqBuilder.header("Referer", referer)
         if (existing > 0L) {
             reqBuilder.header("Range", "bytes=$existing-")
         }
@@ -296,6 +302,10 @@ class ParallelDownloadEngine(context: Context) {
             }
             if (!response.isSuccessful && response.code != 206) {
                 throw IOException("Download failed with HTTP ${response.code}")
+            }
+            val ct = response.header("Content-Type").orEmpty().lowercase()
+            if (ct.contains("text/html")) {
+                throw IOException("Server returned a webpage instead of audio. Link may be blocked or expired.")
             }
 
             val body = response.body ?: throw IOException("Empty media stream")
@@ -383,15 +393,19 @@ class ParallelDownloadEngine(context: Context) {
         )
     }
 
-    private fun probeRemoteFile(url: String): ProbeResult {
+    private fun probeRemoteFile(url: String, referer: String?): ProbeResult {
         try {
-            val headReq = Request.Builder()
+            val headBuilder = Request.Builder()
                 .url(url)
                 .header("User-Agent", USER_AGENT)
                 .head()
-                .build()
-            httpClient.newCall(headReq).execute().use { resp ->
+            if (!referer.isNullOrBlank()) headBuilder.header("Referer", referer)
+            httpClient.newCall(headBuilder.build()).execute().use { resp ->
                 if (resp.isSuccessful) {
+                    val ct = resp.header("Content-Type").orEmpty().lowercase()
+                    if (ct.contains("text/html")) {
+                        throw IOException("Link returned a webpage instead of audio media.")
+                    }
                     val length = resp.header("Content-Length")?.toLongOrNull() ?: 0L
                     val acceptRanges = resp.header("Accept-Ranges")
                         ?.contains("bytes", ignoreCase = true) == true
@@ -400,17 +414,24 @@ class ParallelDownloadEngine(context: Context) {
                     }
                 }
             }
+        } catch (e: IOException) {
+            if (e.message?.contains("webpage", ignoreCase = true) == true) throw e
+            // Fall through to 1-byte Range GET probe
         } catch (_: Exception) {
             // Fall through to 1-byte Range GET probe
         }
 
-        val rangeReq = Request.Builder()
+        val rangeBuilder = Request.Builder()
             .url(url)
             .header("User-Agent", USER_AGENT)
             .header("Range", "bytes=0-0")
             .get()
-            .build()
-        httpClient.newCall(rangeReq).execute().use { resp ->
+        if (!referer.isNullOrBlank()) rangeBuilder.header("Referer", referer)
+        httpClient.newCall(rangeBuilder.build()).execute().use { resp ->
+            val ct = resp.header("Content-Type").orEmpty().lowercase()
+            if (ct.contains("text/html")) {
+                throw IOException("Link returned a webpage instead of audio media.")
+            }
             if (resp.code == 206) {
                 val contentRange = resp.header("Content-Range").orEmpty()
                 val total = contentRange.substringAfter('/', "").toLongOrNull() ?: 0L

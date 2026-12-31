@@ -25,7 +25,11 @@ enum class AppThemeId(val storageKey: String) {
     CHRISTMAS("christmas"),
     MIDNIGHT_BLUE("midnight_blue"),
     ROYAL_PURPLE("royal_purple"),
-    SUNSET_AMBER("sunset_amber");
+    SUNSET_AMBER("sunset_amber"),
+    EMERALD_FOREST("emerald_forest"),
+    CHERRY_BLOSSOM("cherry_blossom"),
+    CYBERPUNK_NEON("cyberpunk_neon"),
+    ARCTIC_FROST("arctic_frost");
 
     companion object {
         fun fromKey(key: String?, fallbackDark: Boolean = false): AppThemeId {
@@ -41,7 +45,8 @@ enum class AtmosphereStyle {
     CHRISTMAS,
     HALLOWEEN,
     AURORA,
-    EMBERS
+    EMBERS,
+    SAKURA
 }
 
 @Immutable
@@ -64,6 +69,7 @@ data class AppThemeSpec(
 data class AppThemeExtra(
     val spec: AppThemeSpec,
     val liquidGlassEnabled: Boolean,
+    val ultraLiteMode: Boolean,
     val glassSurface: Color,
     val glassSurfaceStrong: Color,
     val glassBorderTop: Color,
@@ -318,6 +324,126 @@ object AppThemeCatalog {
             secondaryGlow = SunsetCoral.copy(alpha = 0.22f),
             previewSwatches = listOf(SunsetBg, SunsetAmber, SunsetCoral),
             tag = "Warm"
+        ),
+        AppThemeSpec(
+            id = AppThemeId.EMERALD_FOREST,
+            title = "Emerald Forest",
+            subtitle = "Deep jade & mint gold",
+            isDark = true,
+            atmosphere = AtmosphereStyle.AURORA,
+            colorScheme = darkColorScheme(
+                primary = ForestMint,
+                onPrimary = Color(0xFF032117),
+                primaryContainer = Color(0xFF0D4A36),
+                onPrimaryContainer = ForestText,
+                secondary = ForestGold,
+                onSecondary = Color(0xFF231800),
+                tertiary = Color(0xFF6EE7B7),
+                onTertiary = Color(0xFF032117),
+                background = ForestBg,
+                onBackground = ForestText,
+                surface = ForestSurface,
+                onSurface = ForestText,
+                surfaceVariant = ForestCard,
+                onSurfaceVariant = ForestMuted,
+                outline = ForestBorder
+            ),
+            bgGradientTop = Color(0xFF0C3126),
+            bgGradientBottom = ForestBg,
+            accentGlow = ForestMint.copy(alpha = 0.24f),
+            secondaryGlow = ForestGold.copy(alpha = 0.18f),
+            previewSwatches = listOf(ForestBg, ForestMint, ForestGold),
+            tag = "Nature"
+        ),
+        AppThemeSpec(
+            id = AppThemeId.CHERRY_BLOSSOM,
+            title = "Cherry Blossom",
+            subtitle = "Sakura petals & velvet",
+            isDark = true,
+            atmosphere = AtmosphereStyle.SAKURA,
+            colorScheme = darkColorScheme(
+                primary = SakuraPink,
+                onPrimary = Color(0xFF2E071B),
+                primaryContainer = Color(0xFF5E1D3F),
+                onPrimaryContainer = SakuraText,
+                secondary = SakuraPeach,
+                onSecondary = Color(0xFF2D120C),
+                tertiary = Color(0xFFFDA4AF),
+                onTertiary = Color(0xFF2E071B),
+                background = SakuraBg,
+                onBackground = SakuraText,
+                surface = SakuraSurface,
+                onSurface = SakuraText,
+                surfaceVariant = SakuraCard,
+                onSurfaceVariant = SakuraMuted,
+                outline = SakuraBorder
+            ),
+            bgGradientTop = Color(0xFF331124),
+            bgGradientBottom = SakuraBg,
+            accentGlow = SakuraPink.copy(alpha = 0.26f),
+            secondaryGlow = SakuraPeach.copy(alpha = 0.20f),
+            previewSwatches = listOf(SakuraBg, SakuraPink, SakuraPeach),
+            tag = "Animated"
+        ),
+        AppThemeSpec(
+            id = AppThemeId.CYBERPUNK_NEON,
+            title = "Cyberpunk Neon",
+            subtitle = "Electric yellow & magenta",
+            isDark = true,
+            atmosphere = AtmosphereStyle.AURORA,
+            colorScheme = darkColorScheme(
+                primary = CyberYellow,
+                onPrimary = Color(0xFF1A1700),
+                primaryContainer = Color(0xFF423B00),
+                onPrimaryContainer = CyberText,
+                secondary = CyberMagenta,
+                onSecondary = Color(0xFF2B0014),
+                tertiary = CyberCyan,
+                onTertiary = Color(0xFF002024),
+                background = CyberBg,
+                onBackground = CyberText,
+                surface = CyberSurface,
+                onSurface = CyberText,
+                surfaceVariant = CyberCard,
+                onSurfaceVariant = CyberMuted,
+                outline = CyberBorder
+            ),
+            bgGradientTop = Color(0xFF1F0C3B),
+            bgGradientBottom = CyberBg,
+            accentGlow = CyberMagenta.copy(alpha = 0.26f),
+            secondaryGlow = CyberCyan.copy(alpha = 0.22f),
+            previewSwatches = listOf(CyberBg, CyberYellow, CyberMagenta),
+            tag = "Neon"
+        ),
+        AppThemeSpec(
+            id = AppThemeId.ARCTIC_FROST,
+            title = "Arctic Frost",
+            subtitle = "Icy daylight glacier",
+            isDark = false,
+            atmosphere = AtmosphereStyle.SNOW,
+            colorScheme = lightColorScheme(
+                primary = ArcticBlue,
+                onPrimary = PureWhite,
+                primaryContainer = Color(0xFFBAE6FD),
+                onPrimaryContainer = ArcticInk,
+                secondary = ArcticTeal,
+                onSecondary = PureWhite,
+                tertiary = Color(0xFF38BDF8),
+                onTertiary = ArcticInk,
+                background = ArcticBg,
+                onBackground = ArcticInk,
+                surface = ArcticSurface,
+                onSurface = ArcticInk,
+                surfaceVariant = ArcticCard,
+                onSurfaceVariant = ArcticMuted,
+                outline = ArcticBorder
+            ),
+            bgGradientTop = Color(0xFFD9EEFF),
+            bgGradientBottom = ArcticBg,
+            accentGlow = ArcticBlue.copy(alpha = 0.20f),
+            secondaryGlow = ArcticTeal.copy(alpha = 0.16f),
+            previewSwatches = listOf(ArcticBg, ArcticBlue, ArcticTeal),
+            tag = "Light"
         )
     )
 
@@ -331,6 +457,7 @@ val LocalAppThemeExtra = staticCompositionLocalOf {
     AppThemeExtra(
         spec = defaultSpec,
         liquidGlassEnabled = true,
+        ultraLiteMode = false,
         glassSurface = Color.White.copy(alpha = 0.72f),
         glassSurfaceStrong = Color.White.copy(alpha = 0.88f),
         glassBorderTop = Color.White.copy(alpha = 0.90f),
@@ -356,11 +483,12 @@ val AppShapes = Shapes(
 fun MyApplicationTheme(
     themeId: AppThemeId = AppThemeId.PURE_WHITE,
     liquidGlassEnabled: Boolean = true,
+    ultraLiteMode: Boolean = false,
     content: @Composable () -> Unit
 ) {
     val spec = AppThemeCatalog.specFor(themeId)
     val target = spec.colorScheme
-    val animSpec = tween<Color>(durationMillis = 360, easing = FastOutSlowInEasing)
+    val animSpec = tween<Color>(durationMillis = if (ultraLiteMode) 120 else 320, easing = FastOutSlowInEasing)
 
     val primary by animateColorAsState(target.primary, animSpec, label = "primary")
     val onPrimary by animateColorAsState(target.onPrimary, animSpec, label = "onPrimary")
@@ -449,6 +577,7 @@ fun MyApplicationTheme(
     val extra = AppThemeExtra(
         spec = spec,
         liquidGlassEnabled = liquidGlassEnabled,
+        ultraLiteMode = ultraLiteMode,
         glassSurface = glassSurface,
         glassSurfaceStrong = glassSurfaceStrong,
         glassBorderTop = glassBorderTop,

@@ -12,17 +12,17 @@
     <string name="playback_section">Playback</string>
     <string name="auto_advance_title">Continuous Sequential Play</string>
     <string name="auto_advance_subtitle">Automatically advance to the next song when one finishes</string>
-    <string name="downloads_section">Downloads &amp; Instagram</string>
+    <string name="downloads_section">Downloads &amp; Media Links</string>
     <string name="wifi_only_title">Download on Wi-Fi Only</string>
     <string name="wifi_only_subtitle">Pause active downloads automatically on cellular data</string>
     <string name="auto_resume_title">Auto-Resume on Reconnect</string>
     <string name="auto_resume_subtitle">Resume paused downloads when internet connection returns</string>
     <string name="parallel_limit_title">Simultaneous Downloads</string>
-    <string name="extractor_api_title">Instagram Extractor API URL</string>
-    <string name="extractor_api_hint">Optional endpoint returning JSON with audio/video URL</string>
+    <string name="extractor_api_title">Custom Extractor API (Cobalt)</string>
+    <string name="extractor_api_hint">Optional URL for IG/YouTube links if public servers are rate-limited</string>
     <string name="stats_section">Listening Statistics</string>
     <string name="updates_section">App Updates</string>
     <string name="updates_repo_hint">GitHub repository (owner/repo)</string>
     <string name="check_updates_label">Check for Updates</string>
-    <string name="version_label">ASD MUSIC v5.2.0</string>
+    <string name="version_label">ASD MUSIC v5.3.0</string>
 </resources>

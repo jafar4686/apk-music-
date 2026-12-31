@@ -45,6 +45,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Album
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.Image
@@ -56,6 +57,7 @@ import androidx.compose.material.icons.rounded.RepeatOne
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
+import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -71,7 +73,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
@@ -99,8 +100,9 @@ fun FullPlayerModal(
     positionFlow: StateFlow<PlaybackPositionState>,
     playbackSpeed: Float,
     totalPlayCount: Int,
-    onSetPlaybackSpeed: (Float) -> Unit,
     isFavorite: Boolean,
+    onOpenSpeedWheel: () -> Unit,
+    onEditTrack: () -> Unit,
     onTogglePlayPause: () -> Unit,
     onStop: () -> Unit,
     onNext: () -> Unit,
@@ -125,28 +127,19 @@ fun FullPlayerModal(
         label = "fullPlayerArtScale"
     )
 
-    val infinite = rememberInfiniteTransition(label = "playerGlow")
-    val glowPulse by infinite.animateFloat(
-        initialValue = 0.88f,
-        targetValue = 1.14f,
-        animationSpec = infiniteRepeatable(tween(2200, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-        label = "playerGlowPulse"
-    )
-
     Box(
         modifier = modifier
             .fillMaxSize()
             .background(extra.bgGradientBottom),
         contentAlignment = Alignment.TopCenter
     ) {
-        // Ambient full-bleed artwork mood layer
+        // Lightweight GPU-friendly ambient mood layer (no expensive real-time blur!)
         SongCoverArtView(
             track = track,
             shape = RoundedCornerShape(0.dp),
             modifier = Modifier
                 .fillMaxSize()
-                .alpha(if (extra.spec.isDark) 0.30f else 0.16f)
-                .blur(54.dp)
+                .alpha(if (extra.ultraLiteMode) 0.08f else if (extra.spec.isDark) 0.16f else 0.09f)
         )
         Box(
             modifier = Modifier
@@ -154,32 +147,41 @@ fun FullPlayerModal(
                 .background(
                     Brush.verticalGradient(
                         listOf(
-                            extra.bgGradientTop.copy(alpha = 0.62f),
-                            extra.bgGradientBottom.copy(alpha = 0.84f),
-                            extra.bgGradientBottom.copy(alpha = 0.97f)
+                            extra.bgGradientTop.copy(alpha = 0.78f),
+                            extra.bgGradientBottom.copy(alpha = 0.90f),
+                            extra.bgGradientBottom.copy(alpha = 0.98f)
                         )
                     )
                 )
         )
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            drawCircle(
-                brush = Brush.radialGradient(
-                    listOf(primary.copy(alpha = 0.30f), Color.Transparent),
-                    center = Offset(size.width * 0.5f, size.height * 0.32f),
-                    radius = size.width * 0.72f * glowPulse
-                ),
-                radius = size.width * 0.72f * glowPulse,
-                center = Offset(size.width * 0.5f, size.height * 0.32f)
+        if (!extra.ultraLiteMode) {
+            val infinite = rememberInfiniteTransition(label = "playerGlow")
+            val glowPulse by infinite.animateFloat(
+                initialValue = 0.92f,
+                targetValue = 1.08f,
+                animationSpec = infiniteRepeatable(tween(2800, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+                label = "playerGlowPulse"
             )
-            drawCircle(
-                brush = Brush.radialGradient(
-                    listOf(secondary.copy(alpha = 0.22f), Color.Transparent),
-                    center = Offset(size.width * 0.78f, size.height * 0.68f),
-                    radius = size.width * 0.58f
-                ),
-                radius = size.width * 0.58f,
-                center = Offset(size.width * 0.78f, size.height * 0.68f)
-            )
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        listOf(primary.copy(alpha = 0.26f), Color.Transparent),
+                        center = Offset(size.width * 0.5f, size.height * 0.30f),
+                        radius = size.width * 0.68f * glowPulse
+                    ),
+                    radius = size.width * 0.68f * glowPulse,
+                    center = Offset(size.width * 0.5f, size.height * 0.30f)
+                )
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        listOf(secondary.copy(alpha = 0.18f), Color.Transparent),
+                        center = Offset(size.width * 0.78f, size.height * 0.66f),
+                        radius = size.width * 0.54f
+                    ),
+                    radius = size.width * 0.54f,
+                    center = Offset(size.width * 0.78f, size.height * 0.66f)
+                )
+            }
         }
 
         Column(
@@ -311,12 +313,14 @@ fun FullPlayerModal(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .scale(artScale)
-                                .shadow(
-                                    elevation = if (playbackState.isPlaying) 28.dp else 12.dp,
-                                    shape = RoundedCornerShape(32.dp),
-                                    ambientColor = primary.copy(alpha = 0.65f),
-                                    spotColor = secondary.copy(alpha = 0.55f)
-                                )
+                                .let {
+                                    if (extra.ultraLiteMode) it else it.shadow(
+                                        elevation = if (playbackState.isPlaying) 14.dp else 6.dp,
+                                        shape = RoundedCornerShape(32.dp),
+                                        ambientColor = primary.copy(alpha = 0.55f),
+                                        spotColor = secondary.copy(alpha = 0.45f)
+                                    )
+                                }
                                 .clip(RoundedCornerShape(32.dp))
                                 .border(
                                     width = 1.6.dp,
@@ -395,30 +399,54 @@ fun FullPlayerModal(
 
                 Spacer(modifier = Modifier.width(10.dp))
 
-                val favInteraction = remember { MutableInteractionSource() }
-                Box(
-                    modifier = Modifier
-                        .size(52.dp)
-                        .springPressScale(favInteraction, 0.86f)
-                        .liquidGlassSurface(
-                            shape = CircleShape,
-                            strong = true,
-                            accentBorder = if (isFavorite) extra.dangerColor.copy(alpha = 0.6f) else null
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val editInteraction = remember { MutableInteractionSource() }
+                    Box(
+                        modifier = Modifier
+                            .size(48.dp)
+                            .springPressScale(editInteraction, 0.88f)
+                            .liquidGlassSurface(shape = CircleShape, strong = true)
+                            .clickable(
+                                interactionSource = editInteraction,
+                                indication = null,
+                                onClick = onEditTrack
+                            )
+                            .testTag("full_player_edit_track"),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Edit,
+                            contentDescription = "Edit song title and artist",
+                            tint = primary,
+                            modifier = Modifier.size(22.dp)
                         )
-                        .clickable(
-                            interactionSource = favInteraction,
-                            indication = null,
-                            onClick = onToggleFavorite
+                    }
+
+                    val favInteraction = remember { MutableInteractionSource() }
+                    Box(
+                        modifier = Modifier
+                            .size(48.dp)
+                            .springPressScale(favInteraction, 0.86f)
+                            .liquidGlassSurface(
+                                shape = CircleShape,
+                                strong = true,
+                                accentBorder = if (isFavorite) extra.dangerColor.copy(alpha = 0.6f) else null
+                            )
+                            .clickable(
+                                interactionSource = favInteraction,
+                                indication = null,
+                                onClick = onToggleFavorite
+                            )
+                            .testTag("full_player_favorite"),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = if (isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                            contentDescription = if (isFavorite) "Unfavorite" else "Favorite",
+                            tint = if (isFavorite) extra.dangerColor else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(24.dp)
                         )
-                        .testTag("full_player_favorite"),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = if (isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                        contentDescription = if (isFavorite) "Unfavorite" else "Favorite",
-                        tint = if (isFavorite) extra.dangerColor else MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(26.dp)
-                    )
+                    }
                 }
             }
 
@@ -502,12 +530,14 @@ fun FullPlayerModal(
                         modifier = Modifier
                             .size(78.dp)
                             .springPressScale(playInteraction, 0.90f)
-                            .shadow(
-                                elevation = if (playbackState.isPlaying) 20.dp else 10.dp,
-                                shape = CircleShape,
-                                ambientColor = primary,
-                                spotColor = secondary
-                            )
+                            .let {
+                                if (extra.ultraLiteMode) it else it.shadow(
+                                    elevation = if (playbackState.isPlaying) 14.dp else 6.dp,
+                                    shape = CircleShape,
+                                    ambientColor = primary,
+                                    spotColor = secondary
+                                )
+                            }
                             .clip(CircleShape)
                             .background(Brush.linearGradient(listOf(primary, secondary)))
                             .border(1.5.dp, Color.White.copy(alpha = 0.4f), CircleShape)
@@ -627,11 +657,42 @@ fun FullPlayerModal(
                         }
                     }
 
-                    SpeedAdjustmentBar(
-                        playbackSpeed = playbackSpeed,
-                        onSetPlaybackSpeed = onSetPlaybackSpeed,
-                        modifier = Modifier.weight(1f)
-                    )
+                    val wheelInteraction = remember { MutableInteractionSource() }
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = primary.copy(alpha = 0.16f),
+                        border = BorderStroke(1.dp, primary.copy(alpha = 0.45f)),
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(48.dp)
+                            .springPressScale(wheelInteraction, 0.94f)
+                            .clickable(
+                                interactionSource = wheelInteraction,
+                                indication = null,
+                                onClick = onOpenSpeedWheel
+                            )
+                            .testTag("full_player_speed_wheel_button")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Speed,
+                                contentDescription = "Open speed wheel",
+                                tint = primary,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = "Speed Wheel • ${if (playbackSpeed % 1f == 0f) "${playbackSpeed.toInt()}×" else "${playbackSpeed}×"}",
+                                style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
+                                fontWeight = FontWeight.ExtraBold,
+                                color = primary
+                            )
+                        }
+                    }
                 }
             }
 

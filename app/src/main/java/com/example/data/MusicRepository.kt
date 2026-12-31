@@ -37,6 +37,9 @@ class MusicRepository(context: Context) {
     private val _liquidGlassEnabled = MutableStateFlow(prefs.getBoolean(KEY_LIQUID_GLASS, true))
     val liquidGlassEnabled: StateFlow<Boolean> = _liquidGlassEnabled.asStateFlow()
 
+    private val _ultraLiteMode = MutableStateFlow(prefs.getBoolean(KEY_ULTRA_LITE_MODE, false))
+    val ultraLiteMode: StateFlow<Boolean> = _ultraLiteMode.asStateFlow()
+
     private val _favoriteTrackIds = MutableStateFlow(loadFavorites())
     val favoriteTrackIds: StateFlow<Set<String>> = _favoriteTrackIds.asStateFlow()
 
@@ -59,6 +62,7 @@ class MusicRepository(context: Context) {
     val tracks: StateFlow<List<Track>> = _tracks.asStateFlow()
 
     private val playCounts = loadPlayCounts().toMutableMap()
+    private val trackOverrides = loadTrackOverrides().toMutableMap()
     private val customTracks = loadCustomTracks().toMutableList()
     private var deviceTracksCache: List<Track> = emptyList()
     private var sampleTracksCache: List<Track> = emptyList()
@@ -318,6 +322,20 @@ class MusicRepository(context: Context) {
         prefs.edit().putBoolean(KEY_LIQUID_GLASS, enabled).apply()
     }
 
+    fun setUltraLiteMode(enabled: Boolean) {
+        _ultraLiteMode.value = enabled
+        prefs.edit().putBoolean(KEY_ULTRA_LITE_MODE, enabled).apply()
+    }
+
+    fun updateTrackMetadata(trackId: String, newTitle: String, newArtist: String) {
+        val cleanTitle = newTitle.trim()
+        val cleanArtist = newArtist.trim()
+        if (cleanTitle.isBlank()) return
+        trackOverrides[trackId] = cleanTitle to cleanArtist.ifBlank { "Unknown Artist" }
+        saveTrackOverrides()
+        rebuildTracks()
+    }
+
     fun toggleFavorite(trackId: String) {
         val next = _favoriteTrackIds.value.toMutableSet()
         if (!next.add(trackId)) {
@@ -348,9 +366,46 @@ class MusicRepository(context: Context) {
         val merged = (deviceTracksCache + customTracks + sampleTracksCache)
             .distinctBy { it.id }
             .map { track ->
-                track.copy(playCount = playCounts[track.id] ?: 0)
+                val override = trackOverrides[track.id]
+                track.copy(
+                    title = override?.first ?: track.title,
+                    artist = override?.second ?: track.artist,
+                    playCount = playCounts[track.id] ?: 0
+                )
             }
         _tracks.value = merged
+    }
+
+    private fun loadTrackOverrides(): Map<String, Pair<String, String>> {
+        val raw = prefs.getString(KEY_TRACK_OVERRIDES_JSON, null) ?: return emptyMap()
+        return try {
+            val json = JSONObject(raw)
+            val map = mutableMapOf<String, Pair<String, String>>()
+            json.keys().forEach { key ->
+                val obj = json.optJSONObject(key)
+                if (obj != null) {
+                    val t = obj.optString("title").trim()
+                    val a = obj.optString("artist").trim()
+                    if (t.isNotBlank()) {
+                        map[key] = t to a.ifBlank { "Unknown Artist" }
+                    }
+                }
+            }
+            map
+        } catch (_: Exception) {
+            emptyMap()
+        }
+    }
+
+    private fun saveTrackOverrides() {
+        val json = JSONObject()
+        trackOverrides.forEach { (id, pair) ->
+            val obj = JSONObject()
+            obj.put("title", pair.first)
+            obj.put("artist", pair.second)
+            json.put(id, obj)
+        }
+        prefs.edit().putString(KEY_TRACK_OVERRIDES_JSON, json.toString()).apply()
     }
 
     private fun loadFavorites(): Set<String> {
@@ -418,6 +473,8 @@ class MusicRepository(context: Context) {
         private const val KEY_DARK_MODE = "is_dark_mode"
         private const val KEY_APP_THEME_ID = "app_theme_id"
         private const val KEY_LIQUID_GLASS = "liquid_glass_enabled"
+        private const val KEY_ULTRA_LITE_MODE = "ultra_lite_mode"
+        private const val KEY_TRACK_OVERRIDES_JSON = "track_overrides_json"
         private const val KEY_FAVORITES = "favorite_track_ids"
         private const val KEY_TOTAL_PLAY_COUNT = "total_play_count"
         private const val KEY_TRACK_PLAY_COUNTS = "track_play_counts_json"

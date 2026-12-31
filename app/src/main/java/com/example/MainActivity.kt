@@ -51,8 +51,10 @@ import com.example.service.MusicDownloadService
 import com.example.ui.AppScreen
 import com.example.ui.MusicViewModel
 import com.example.ui.components.AddSongDialog
+import com.example.ui.components.EditTrackModal
 import com.example.ui.components.FullPlayerModal
 import com.example.ui.components.MiniPlayerBar
+import com.example.ui.components.SpeedWheelModal
 import com.example.ui.components.TelegramFloatingNavBar
 import com.example.ui.components.ThemeAtmosphereBackdrop
 import com.example.ui.components.TopDownloadBanner
@@ -79,6 +81,7 @@ class MainActivity : ComponentActivity() {
             val viewModel: MusicViewModel = viewModel()
             val appThemeId by viewModel.appThemeId.collectAsStateWithLifecycle()
             val liquidGlassEnabled by viewModel.liquidGlassEnabled.collectAsStateWithLifecycle()
+            val ultraLiteMode by viewModel.ultraLiteMode.collectAsStateWithLifecycle()
             val sharedText by pendingSharedText.collectAsStateWithLifecycle()
             val openDownloads by pendingOpenDownloadsTab.collectAsStateWithLifecycle()
 
@@ -98,7 +101,8 @@ class MainActivity : ComponentActivity() {
 
             MyApplicationTheme(
                 themeId = appThemeId,
-                liquidGlassEnabled = liquidGlassEnabled
+                liquidGlassEnabled = liquidGlassEnabled,
+                ultraLiteMode = ultraLiteMode
             ) {
                 ThemeAtmosphereBackdrop {
                     val context = LocalContext.current
@@ -239,6 +243,7 @@ fun MainScreenContent(
 ) {
     val appThemeId by viewModel.appThemeId.collectAsStateWithLifecycle()
     val liquidGlassEnabled by viewModel.liquidGlassEnabled.collectAsStateWithLifecycle()
+    val ultraLiteMode by viewModel.ultraLiteMode.collectAsStateWithLifecycle()
     val playbackState by viewModel.playbackState.collectAsStateWithLifecycle()
     val soundSettings by viewModel.soundSettings.collectAsStateWithLifecycle()
     val currentScreen by viewModel.currentScreen.collectAsStateWithLifecycle()
@@ -250,12 +255,31 @@ fun MainScreenContent(
     val downloadPreferences by viewModel.downloadPreferences.collectAsStateWithLifecycle()
     val updateRepoSlug by viewModel.updateRepoSlug.collectAsStateWithLifecycle()
     val updateState by viewModel.updateState.collectAsStateWithLifecycle()
+    val updateDownloadState by viewModel.updateDownloadState.collectAsStateWithLifecycle()
+    val pendingInstallPermIntent by viewModel.pendingInstallPermissionRequest.collectAsStateWithLifecycle()
     val showAddSongDialog by viewModel.showAddSongDialog.collectAsStateWithLifecycle()
+    val showSpeedWheel by viewModel.showSpeedWheel.collectAsStateWithLifecycle()
+    val editingTrack by viewModel.editingTrack.collectAsStateWithLifecycle()
     val sharedUrlDraft by viewModel.sharedUrlDraft.collectAsStateWithLifecycle()
     val snackMessage by viewModel.snackMessage.collectAsStateWithLifecycle()
     val topBanner by viewModel.topBanner.collectAsStateWithLifecycle()
 
     val snackbarHostState = remember { SnackbarHostState() }
+
+    val installPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) {
+        viewModel.onInstallPermissionResult()
+    }
+
+    LaunchedEffect(pendingInstallPermIntent) {
+        pendingInstallPermIntent?.let { permIntent ->
+            viewModel.consumePendingInstallPermissionRequest()
+            runCatching {
+                installPermissionLauncher.launch(permIntent)
+            }
+        }
+    }
 
     LaunchedEffect(snackMessage) {
         snackMessage?.let { msg ->
@@ -264,16 +288,27 @@ fun MainScreenContent(
         }
     }
 
-    BackHandler(enabled = playbackState.isFullPlayerVisible) {
+    BackHandler(enabled = showSpeedWheel || editingTrack != null || showAddSongDialog) {
+        when {
+            showSpeedWheel -> viewModel.closeSpeedWheel()
+            editingTrack != null -> viewModel.closeEditTrack()
+            showAddSongDialog -> viewModel.closeAddSongDialog()
+        }
+    }
+    BackHandler(enabled = !showSpeedWheel && editingTrack == null && !showAddSongDialog && playbackState.isFullPlayerVisible) {
         viewModel.setFullPlayerVisible(false)
     }
     BackHandler(
-        enabled = !playbackState.isFullPlayerVisible &&
+        enabled = !showSpeedWheel && editingTrack == null && !showAddSongDialog &&
+            !playbackState.isFullPlayerVisible &&
             (currentScreen == AppScreen.DOWNLOADS || currentScreen == AppScreen.THEMES)
     ) {
         viewModel.navigateTo(AppScreen.SETTINGS)
     }
-    BackHandler(enabled = !playbackState.isFullPlayerVisible && currentScreen == AppScreen.SETTINGS) {
+    BackHandler(
+        enabled = !showSpeedWheel && editingTrack == null && !showAddSongDialog &&
+            !playbackState.isFullPlayerVisible && currentScreen == AppScreen.SETTINGS
+    ) {
         viewModel.navigateTo(AppScreen.SONGS)
     }
 
@@ -310,7 +345,10 @@ fun MainScreenContent(
                         favoriteTrackIds = favoriteTrackIds,
                         totalPlayCount = totalPlayCount,
                         playbackSpeed = soundSettings.playbackSpeed,
-                        onSetPlaybackSpeed = { viewModel.setPlaybackSpeed(it) },
+                        ultraLiteMode = ultraLiteMode,
+                        onToggleUltraLite = { viewModel.setUltraLiteMode(!ultraLiteMode) },
+                        onOpenSpeedWheel = { viewModel.openSpeedWheel() },
+                        onEditTrack = { viewModel.openEditTrack(it) },
                         onRequestPermissions = onRequestPermissions,
                         onPlayTrack = { tr, list ->
                             viewModel.playTrack(tr, list)
@@ -347,8 +385,10 @@ fun MainScreenContent(
                     ThemesScreen(
                         selectedThemeId = appThemeId,
                         liquidGlassEnabled = liquidGlassEnabled,
+                        ultraLiteMode = ultraLiteMode,
                         onSelectTheme = { viewModel.setAppTheme(it) },
                         onToggleLiquidGlass = { viewModel.setLiquidGlassEnabled(it) },
+                        onToggleUltraLite = { viewModel.setUltraLiteMode(it) },
                         onBack = { viewModel.navigateTo(AppScreen.SETTINGS) }
                     )
                 }
@@ -356,17 +396,20 @@ fun MainScreenContent(
                 AppScreen.SETTINGS -> {
                     SettingsScreen(
                         liquidGlassEnabled = liquidGlassEnabled,
+                        ultraLiteMode = ultraLiteMode,
                         autoPlayNext = soundSettings.autoPlayNext,
                         downloadPreferences = downloadPreferences,
                         downloadSummary = downloadSummary,
                         updateRepoSlug = updateRepoSlug,
                         updateState = updateState,
+                        updateDownloadState = updateDownloadState,
                         totalPlayCount = totalPlayCount,
                         tracks = tracks,
                         onOpenThemes = { viewModel.navigateTo(AppScreen.THEMES) },
                         onOpenDownloads = { viewModel.navigateTo(AppScreen.DOWNLOADS) },
                         onImportTxtUri = { viewModel.importTxtLinks(it) },
                         onToggleLiquidGlass = { viewModel.setLiquidGlassEnabled(it) },
+                        onToggleUltraLite = { viewModel.setUltraLiteMode(it) },
                         onToggleAutoPlayNext = { viewModel.setAutoPlayNext(it) },
                         onSetWifiOnly = { viewModel.setWifiOnlyDownloads(it) },
                         onSetAutoResume = { viewModel.setAutoResumeDownloads(it) },
@@ -374,6 +417,8 @@ fun MainScreenContent(
                         onSaveExtractorApiUrl = { viewModel.saveExtractorApiUrl(it) },
                         onSaveUpdateRepoSlug = { viewModel.saveUpdateRepoSlug(it) },
                         onCheckForUpdates = { viewModel.checkForUpdates(it) },
+                        onStartInAppUpdate = { viewModel.startInAppUpdate(it) },
+                        onCancelInAppUpdate = { viewModel.cancelInAppUpdate() },
                         onResetPlayCounts = { viewModel.resetPlayCounts() }
                     )
                 }
@@ -464,8 +509,9 @@ fun MainScreenContent(
                     positionFlow = viewModel.positionState,
                     playbackSpeed = soundSettings.playbackSpeed,
                     totalPlayCount = totalPlayCount,
-                    onSetPlaybackSpeed = { viewModel.setPlaybackSpeed(it) },
                     isFavorite = isFav,
+                    onOpenSpeedWheel = { viewModel.openSpeedWheel() },
+                    onEditTrack = { viewModel.openEditTrack(curTrack) },
                     onTogglePlayPause = { viewModel.togglePlayPause() },
                     onStop = { viewModel.stopPlayback() },
                     onNext = { viewModel.next() },
@@ -478,15 +524,33 @@ fun MainScreenContent(
                 )
             }
         }
-    }
 
-    if (showAddSongDialog) {
-        AddSongDialog(
-            initialUrl = sharedUrlDraft,
-            onDismiss = { viewModel.closeAddSongDialog() },
-            onQueueDownload = { urls, title, artist ->
-                viewModel.queueDownloads(urls, title, artist)
-            }
+        // Custom Animated Rotary Speed Wheel Modal (theme-aware)
+        SpeedWheelModal(
+            visible = showSpeedWheel,
+            currentSpeed = soundSettings.playbackSpeed,
+            onSelectSpeed = { viewModel.setPlaybackSpeed(it) },
+            onDismiss = { viewModel.closeSpeedWheel() }
         )
+
+        // Custom Theme-Aware Edit Track Info Modal
+        EditTrackModal(
+            track = editingTrack,
+            onSave = { trackId, title, artist ->
+                viewModel.saveTrackEdit(trackId, title, artist)
+            },
+            onDismiss = { viewModel.closeEditTrack() }
+        )
+
+        // Custom Theme-Aware Multi-Platform Add Song Modal
+        if (showAddSongDialog) {
+            AddSongDialog(
+                initialUrl = sharedUrlDraft,
+                onDismiss = { viewModel.closeAddSongDialog() },
+                onAdd = { title, artist, url ->
+                    viewModel.queueDownloads(listOf(url), title, artist)
+                }
+            )
+        }
     }
 }

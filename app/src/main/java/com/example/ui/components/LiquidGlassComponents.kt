@@ -142,9 +142,9 @@ fun Modifier.liquidGlassSurface(
     }
     val borderWidth = if (accentBorder != null) 1.4.dp else 1.dp
 
-    val base = if (elevation > 0.dp) {
+    val base = if (elevation > 0.dp && !extra.ultraLiteMode) {
         this.shadow(
-            elevation = elevation,
+            elevation = (elevation * 0.65f).coerceAtMost(12.dp),
             shape = shape,
             ambientColor = extra.accentGlow,
             spotColor = extra.accentGlow
@@ -153,21 +153,30 @@ fun Modifier.liquidGlassSurface(
         this
     }
 
-    base
-        .clip(shape)
-        .background(
-            brush = if (extra.liquidGlassEnabled) {
-                Brush.verticalGradient(
-                    listOf(
-                        fillColor.copy(alpha = (fillColor.alpha + 0.08f).coerceAtMost(0.95f)),
-                        fillColor
-                    )
+    val backgroundModifier = if (extra.liquidGlassEnabled && !extra.ultraLiteMode) {
+        Modifier.background(
+            brush = Brush.verticalGradient(
+                listOf(
+                    fillColor.copy(alpha = (fillColor.alpha + 0.08f).coerceAtMost(0.95f)),
+                    fillColor
                 )
+            ),
+            shape = shape
+        )
+    } else {
+        Modifier.background(
+            color = if (extra.ultraLiteMode && extra.liquidGlassEnabled) {
+                fillColor.copy(alpha = (fillColor.alpha + 0.14f).coerceAtMost(0.96f))
             } else {
-                Brush.verticalGradient(listOf(fillColor, fillColor))
+                fillColor
             },
             shape = shape
         )
+    }
+
+    base
+        .clip(shape)
+        .then(backgroundModifier)
         .border(width = borderWidth, brush = borderBrush, shape = shape)
 }
 
@@ -224,11 +233,11 @@ fun ThemeAtmosphereBackdrop(
 ) {
     val extra = LocalAppThemeExtra.current
     val atmosphere = extra.spec.atmosphere
-    val showGlassOrbs = extra.liquidGlassEnabled || atmosphere != AtmosphereStyle.NONE
+    val showAnimatedBackdrop = !extra.ultraLiteMode && (extra.liquidGlassEnabled || atmosphere != AtmosphereStyle.NONE)
 
     val particles = remember {
         val rng = Random(2026)
-        List(44) {
+        List(28) {
             AmbientParticle(
                 xFraction = rng.nextFloat(),
                 yOffset = rng.nextFloat(),
@@ -241,26 +250,6 @@ fun ThemeAtmosphereBackdrop(
         }
     }
 
-    val infinite = rememberInfiniteTransition(label = "atmosphere")
-    val driftPhase by infinite.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 16000, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "driftPhase"
-    )
-    val twinklePhase by infinite.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 2800, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "twinklePhase"
-    )
-
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -270,7 +259,27 @@ fun ThemeAtmosphereBackdrop(
                 )
             )
     ) {
-        if (showGlassOrbs) {
+        if (showAnimatedBackdrop) {
+            val infinite = rememberInfiniteTransition(label = "atmosphere")
+            val driftPhase by infinite.animateFloat(
+                initialValue = 0f,
+                targetValue = 1f,
+                animationSpec = infiniteRepeatable(
+                    animation = tween(durationMillis = 18000, easing = LinearEasing),
+                    repeatMode = RepeatMode.Restart
+                ),
+                label = "driftPhase"
+            )
+            val twinklePhase by infinite.animateFloat(
+                initialValue = 0f,
+                targetValue = 1f,
+                animationSpec = infiniteRepeatable(
+                    animation = tween(durationMillis = 3200, easing = FastOutSlowInEasing),
+                    repeatMode = RepeatMode.Reverse
+                ),
+                label = "twinklePhase"
+            )
+
             Canvas(modifier = Modifier.fillMaxSize()) {
                 val w = size.width
                 val h = size.height
@@ -406,7 +415,7 @@ fun ThemeAtmosphereBackdrop(
                     }
 
                     AtmosphereStyle.EMBERS -> {
-                        particles.take(26).forEachIndexed { idx, p ->
+                        particles.take(20).forEachIndexed { idx, p ->
                             val yNorm = 1f - ((p.yOffset + driftPhase * p.speed * 0.6f) % 1f)
                             val x = p.xFraction * w + sin(driftPhase * 2f * PI.toFloat() + p.phase) * p.driftAmp
                             val c = if (idx % 2 == 0) Color(0xFFF59E0B) else Color(0xFFFB7185)
@@ -414,6 +423,22 @@ fun ThemeAtmosphereBackdrop(
                                 color = c.copy(alpha = p.alpha * 0.44f),
                                 radius = (p.radiusDp * 0.85f).dp.toPx(),
                                 center = Offset(x, yNorm * h)
+                            )
+                        }
+                    }
+
+                    AtmosphereStyle.SAKURA -> {
+                        particles.take(22).forEachIndexed { idx, p ->
+                            val yNorm = (p.yOffset + driftPhase * p.speed * 0.55f) % 1f
+                            val sway = sin(driftPhase * 2f * PI.toFloat() * p.speed + p.phase) * p.driftAmp * 1.4f
+                            val x = p.xFraction * w + sway
+                            val y = yNorm * h
+                            val r = (p.radiusDp * 1.25f).dp.toPx()
+                            val petalColor = if (idx % 3 == 0) Color(0xFFFFB4A2) else Color(0xFFFF7EB6)
+                            drawOval(
+                                color = petalColor.copy(alpha = p.alpha * 0.58f),
+                                topLeft = Offset(x - r, y - r * 0.6f),
+                                size = androidx.compose.ui.geometry.Size(r * 2f, r * 1.15f)
                             )
                         }
                     }
