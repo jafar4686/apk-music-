@@ -1,6 +1,7 @@
 package com.example.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -31,7 +32,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -67,10 +70,10 @@ fun MiniPlayerBar(
             .padding(horizontal = 14.dp, vertical = 2.dp)
             .springPressScale(interactionSource, 0.98f)
             .liquidGlassSurface(
-                shape = RoundedCornerShape(24.dp),
+                shape = RoundedCornerShape(26.dp),
                 strong = true,
-                accentBorder = primary.copy(alpha = 0.48f),
-                elevation = 12.dp
+                accentBorder = primary.copy(alpha = 0.56f),
+                elevation = 16.dp
             )
             .clickable(
                 interactionSource = interactionSource,
@@ -82,16 +85,36 @@ fun MiniPlayerBar(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 8.dp),
+                .padding(horizontal = 12.dp, vertical = 9.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            SongCoverArtView(
-                track = track,
-                modifier = Modifier.size(46.dp),
-                shape = RoundedCornerShape(13.dp)
-            )
+            Box(modifier = Modifier.size(48.dp)) {
+                SongCoverArtView(
+                    track = track,
+                    modifier = Modifier
+                        .size(48.dp)
+                        .border(1.dp, Color.White.copy(alpha = 0.35f), RoundedCornerShape(14.dp)),
+                    shape = RoundedCornerShape(14.dp)
+                )
+                if (playbackState.isPlaying) {
+                    Box(
+                        modifier = Modifier
+                            .matchParentSize()
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(Color.Black.copy(alpha = 0.32f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        AnimatedEqualizerBars(
+                            isPlaying = true,
+                            color = Color.White,
+                            height = 14.dp,
+                            barWidth = 2.4.dp
+                        )
+                    }
+                }
+            }
 
-            Spacer(modifier = Modifier.width(10.dp))
+            Spacer(modifier = Modifier.width(11.dp))
 
             Column(
                 modifier = Modifier.weight(1f),
@@ -100,7 +123,7 @@ fun MiniPlayerBar(
                 Text(
                     text = track.title,
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.ExtraBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -111,12 +134,12 @@ fun MiniPlayerBar(
                 )
             }
 
-            // Play / Pause button (48dp touch target)
             val playInteraction = remember { MutableInteractionSource() }
             Box(
                 modifier = Modifier
                     .size(48.dp)
                     .springPressScale(playInteraction, 0.88f)
+                    .shadow(10.dp, CircleShape, ambientColor = primary.copy(alpha = 0.45f))
                     .clip(CircleShape)
                     .background(Brush.linearGradient(listOf(primary, secondary)))
                     .clickable(
@@ -143,7 +166,7 @@ fun MiniPlayerBar(
                     imageVector = Icons.Rounded.Stop,
                     contentDescription = "Stop",
                     tint = if (playbackState.isStopped) MaterialTheme.colorScheme.onSurfaceVariant else extra.dangerColor,
-                    modifier = Modifier.size(24.dp)
+                    modifier = Modifier.size(23.dp)
                 )
             }
 

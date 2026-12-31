@@ -4,7 +4,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
@@ -19,12 +18,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import com.example.model.Track
-import com.example.ui.theme.PlusBlue
 
 @Composable
 fun VinylDiscSleeveView(
@@ -33,6 +32,8 @@ fun VinylDiscSleeveView(
     playbackSpeed: Float,
     modifier: Modifier = Modifier
 ) {
+    val primary = MaterialTheme.colorScheme.primary
+    val secondary = MaterialTheme.colorScheme.secondary
     var rotationDegrees by remember(track.id) { mutableFloatStateOf(0f) }
 
     LaunchedEffect(isPlaying, playbackSpeed, track.id) {
@@ -42,7 +43,7 @@ fun VinylDiscSleeveView(
             withFrameNanos { frameNanos ->
                 if (lastFrameNanos != 0L) {
                     val deltaSec = (frameNanos - lastFrameNanos) / 1_000_000_000f
-                    rotationDegrees = (rotationDegrees + 34f * playbackSpeed * deltaSec) % 360f
+                    rotationDegrees = (rotationDegrees + 38f * playbackSpeed * deltaSec) % 360f
                 }
                 lastFrameNanos = frameNanos
             }
@@ -53,11 +54,11 @@ fun VinylDiscSleeveView(
         modifier = modifier,
         contentAlignment = Alignment.Center
     ) {
-        // Stationary shadow layer to avoid expensive GPU shadow redraws on every 120Hz frame
+        // Stationary outer glow shadow layer (zero per-frame shadow reallocations)
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .shadow(16.dp, CircleShape, ambientColor = PlusBlue.copy(alpha = 0.35f), clip = false)
+                .shadow(24.dp, CircleShape, ambientColor = primary.copy(alpha = 0.5f), spotColor = secondary.copy(alpha = 0.45f), clip = false)
                 .clip(CircleShape)
         )
         Box(
@@ -69,17 +70,35 @@ fun VinylDiscSleeveView(
                 .clip(CircleShape),
             contentAlignment = Alignment.Center
         ) {
-            // Outer Vinyl Ring with subtle grooves
+            // Glossy Holographic Vinyl Grooves
             Canvas(modifier = Modifier.fillMaxSize()) {
-                drawCircle(color = Color(0xFF0E1320))
                 val maxR = size.minDimension / 2f
-                listOf(0.92f, 0.85f, 0.78f, 0.71f).forEach { factor ->
+                drawCircle(
+                    brush = Brush.sweepGradient(
+                        listOf(
+                            Color(0xFF0A0D16),
+                            primary.copy(alpha = 0.24f),
+                            Color(0xFF0A0D16),
+                            secondary.copy(alpha = 0.22f),
+                            Color(0xFF0A0D16)
+                        )
+                    )
+                )
+                listOf(0.95f, 0.89f, 0.83f, 0.77f, 0.71f, 0.65f).forEachIndexed { idx, factor ->
                     drawCircle(
-                        color = Color.White.copy(alpha = 0.08f),
+                        color = if (idx % 2 == 0) Color.White.copy(alpha = 0.11f) else Color.White.copy(alpha = 0.05f),
                         radius = maxR * factor,
-                        style = Stroke(width = 1.5f)
+                        style = Stroke(width = 1.4f)
                     )
                 }
+                // Crisp outer specular rim
+                drawCircle(
+                    brush = Brush.linearGradient(
+                        listOf(Color.White.copy(alpha = 0.35f), primary.copy(alpha = 0.4f), Color.Transparent)
+                    ),
+                    radius = maxR - 2f,
+                    style = Stroke(width = 3f)
+                )
             }
 
             // Center Genuine Album Art Label
@@ -87,14 +106,18 @@ fun VinylDiscSleeveView(
                 track = track,
                 shape = CircleShape,
                 modifier = Modifier
-                    .fillMaxSize(0.62f)
-                    .border(3.dp, MaterialTheme.colorScheme.surface, CircleShape)
+                    .fillMaxSize(0.58f)
+                    .border(
+                        width = 3.dp,
+                        brush = Brush.linearGradient(listOf(primary, secondary)),
+                        shape = CircleShape
+                    )
             )
 
-            // Center Spindle Dot
-            Canvas(modifier = Modifier.size(16.dp)) {
-                drawCircle(color = Color(0xFF0E1320))
-                drawCircle(color = Color.White.copy(alpha = 0.75f), radius = size.minDimension / 4f)
+            // Center Spindle Cap
+            Canvas(modifier = Modifier.size(18.dp)) {
+                drawCircle(color = Color(0xFF0A0D16))
+                drawCircle(color = Color.White.copy(alpha = 0.85f), radius = size.minDimension / 4.2f)
             }
         }
     }

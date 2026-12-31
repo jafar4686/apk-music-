@@ -111,12 +111,9 @@ jobs:
         files: ASD-MUSIC-v${{ steps.version.outputs.version }}.apk
         body: |
           ### ASD MUSIC v${{ steps.version.outputs.version }}
-          - Animated typewriter splash screen with synthesized typing & entry chime sound effects
-          - Telegram-style floating **Liquid Glass** bottom pill navigation & grouped Settings
-          - **Theme Studio** with 8 animated themes: Pure White, Obsidian Dark, Halloween, Winter Snow, Christmas, Midnight Blue, Royal Purple & Sunset Amber
-          - Toggle **Liquid Glass Mode** ON/OFF anytime inside Settings or Theme Studio
-          - Numbered songs list (`01`, `02`, `03`...) with smooth spring transitions & full-screen player
-          - Import `.txt` files containing song links (one per line) directly into the offline resumable download queue
-          - Floating **Dynamic-Island-style** top download notification banner (tap to open Downloads)
+          - Complete visual rebuild of the **Songs** screen with a full-bleed **Liquid Glass soundwave hero**, Quick Picks carousel, quick import tiles, and numbered track rows with live equalizer bars
+          - Rebuilt **Full Player** with ambient blurred artwork backdrop, **Artwork / Holographic Vinyl** toggle, interactive **waveform scrubber**, swipe-down dismiss, and glowing glass transport console
+          - Fresh studio-generated album artwork & enriched jewel-toned color palettes across all 8 themes
+          - Animated typewriter splash with synthesized sound effects, Telegram-style floating nav pill & grouped Settings, `.txt` batch imports, and top download notification banner
           - Zero-secret GitHub Actions build (no Firebase required)
         generate_release_notes: true

@@ -312,7 +312,10 @@ fun MainScreenContent(
                         playbackSpeed = soundSettings.playbackSpeed,
                         onSetPlaybackSpeed = { viewModel.setPlaybackSpeed(it) },
                         onRequestPermissions = onRequestPermissions,
-                        onPlayTrack = { tr, list -> viewModel.playTrack(tr, list) },
+                        onPlayTrack = { tr, list ->
+                            viewModel.playTrack(tr, list)
+                            viewModel.setFullPlayerVisible(true)
+                        },
                         onTogglePlayPause = { viewModel.togglePlayPause() },
                         onStop = { viewModel.stopPlayback() },
                         onToggleFavorite = { viewModel.toggleFavorite(it) },

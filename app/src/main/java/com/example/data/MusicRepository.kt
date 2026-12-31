@@ -71,10 +71,10 @@ class MusicRepository(context: Context) {
                     id = "sample_1",
                     title = "Aura Horizon",
                     artist = "ASD Studio",
-                    album = "Pure Soundscapes",
+                    album = "Liquid Glass Sessions",
                     durationMs = sampleFiles["sample_1"]?.second ?: 16000L,
                     uriString = sampleFiles["sample_1"]?.first.orEmpty(),
-                    coverResId = R.drawable.img_cover_midnight_1794679657170,
+                    coverResId = R.drawable.img_cover_aurora_pulse_1798695265023,
                     isSample = true
                 ),
                 Track(
@@ -84,7 +84,7 @@ class MusicRepository(context: Context) {
                     album = "Warm Sessions",
                     durationMs = sampleFiles["sample_2"]?.second ?: 18000L,
                     uriString = sampleFiles["sample_2"]?.first.orEmpty(),
-                    coverResId = R.drawable.img_cover_sunrise_1794679657619,
+                    coverResId = R.drawable.img_cover_neon_vinyl_1798695279148,
                     isSample = true
                 ),
                 Track(

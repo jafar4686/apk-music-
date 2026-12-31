@@ -21,11 +21,9 @@ import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -34,6 +32,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -73,44 +72,72 @@ fun TrackListItem(
             .fillMaxWidth()
             .springPressScale(interactionSource, 0.975f)
             .liquidGlassSurface(
-                shape = RoundedCornerShape(20.dp),
+                shape = RoundedCornerShape(22.dp),
                 strong = isCurrentTrack,
-                accentBorder = if (isCurrentTrack) primary else null,
-                elevation = if (isCurrentTrack) 6.dp else 0.dp
+                accentBorder = if (isCurrentTrack) primary.copy(alpha = 0.7f) else null,
+                elevation = if (isCurrentTrack) 10.dp else 0.dp
             )
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
                 onClick = onClick
             )
-            .padding(horizontal = 10.dp, vertical = 10.dp)
+            .padding(start = 10.dp, end = 8.dp, top = 10.dp, bottom = 10.dp)
             .testTag("track_item_${track.id}"),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // Track Index Badge (01, 02, 03...)
+        // Track index or live animated equalizer on active track
         Box(
             modifier = Modifier.width(30.dp),
             contentAlignment = Alignment.Center
         ) {
-            Text(
-                text = formattedNumber,
-                style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
-                fontWeight = if (isCurrentTrack) FontWeight.ExtraBold else FontWeight.Bold,
-                color = if (isCurrentTrack) primary else MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            if (isCurrentTrack && isPlaying) {
+                AnimatedEqualizerBars(
+                    isPlaying = true,
+                    color = primary,
+                    height = 18.dp,
+                    barWidth = 3.dp
+                )
+            } else {
+                Text(
+                    text = formattedNumber,
+                    style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
+                    fontWeight = if (isCurrentTrack) FontWeight.ExtraBold else FontWeight.Bold,
+                    color = if (isCurrentTrack) primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f)
+                )
+            }
         }
 
-        SongCoverArtView(
-            track = track,
-            modifier = Modifier.size(54.dp),
-            shape = RoundedCornerShape(14.dp)
-        )
+        // Crisp album cover with subtle playing overlay
+        Box(modifier = Modifier.size(56.dp)) {
+            SongCoverArtView(
+                track = track,
+                modifier = Modifier.size(56.dp),
+                shape = RoundedCornerShape(15.dp)
+            )
+            if (isCurrentTrack) {
+                Box(
+                    modifier = Modifier
+                        .matchParentSize()
+                        .clip(RoundedCornerShape(15.dp))
+                        .background(Color.Black.copy(alpha = 0.34f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    AnimatedEqualizerBars(
+                        isPlaying = isPlaying,
+                        color = Color.White,
+                        height = 18.dp,
+                        barWidth = 3.dp
+                    )
+                }
+            }
+        }
 
         Spacer(modifier = Modifier.width(12.dp))
 
         Column(
             modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(2.dp)
+            verticalArrangement = Arrangement.spacedBy(3.dp)
         ) {
             Text(
                 text = track.title,
@@ -122,35 +149,34 @@ fun TrackListItem(
             )
 
             Text(
-                text = "${track.artist} • ${if (track.durationMs > 0) formatDuration(track.durationMs) else "Stream"}",
+                text = track.artist,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
 
-            Surface(
-                shape = RoundedCornerShape(50),
-                color = primary.copy(alpha = 0.12f)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Repeat,
-                        contentDescription = null,
-                        tint = primary,
-                        modifier = Modifier.size(11.dp)
-                    )
-                    Text(
-                        text = "${track.playCount} ${if (track.playCount == 1) "play" else "plays"}",
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
+                Text(
+                    text = if (track.durationMs > 0) formatDuration(track.durationMs) else "Stream",
+                    style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f),
+                    fontWeight = FontWeight.SemiBold
+                )
+                Text(
+                    text = "•",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                )
+                Text(
+                    text = "${track.playCount} ${if (track.playCount == 1) "play" else "plays"}",
+                    style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                    fontWeight = FontWeight.Bold,
+                    color = if (isCurrentTrack) primary else secondary.copy(alpha = 0.9f)
+                )
             }
         }
 
@@ -161,16 +187,16 @@ fun TrackListItem(
             Icon(
                 imageVector = if (isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
                 contentDescription = if (isFavorite) "Remove from favorites" else "Add to favorites",
-                tint = if (isFavorite) extra.dangerColor else MaterialTheme.colorScheme.onSurfaceVariant
+                tint = if (isFavorite) extra.dangerColor else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
+                modifier = Modifier.size(21.dp)
             )
         }
 
-        // Generous 48dp Play/Pause Button inside Track Card
         val playInteraction = remember { MutableInteractionSource() }
         Box(
             modifier = Modifier
                 .size(48.dp)
-                .springPressScale(playInteraction, 0.90f)
+                .springPressScale(playInteraction, 0.88f)
                 .clip(CircleShape)
                 .background(
                     if (isCurrentTrack && isPlaying) {
@@ -179,7 +205,7 @@ fun TrackListItem(
                         Brush.linearGradient(
                             listOf(
                                 primary.copy(alpha = 0.16f),
-                                primary.copy(alpha = 0.10f)
+                                secondary.copy(alpha = 0.10f)
                             )
                         )
                     }
@@ -196,7 +222,7 @@ fun TrackListItem(
                 imageVector = if (isCurrentTrack && isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                 contentDescription = if (isCurrentTrack && isPlaying) "Pause ${track.title}" else "Play ${track.title}",
                 tint = if (isCurrentTrack && isPlaying) MaterialTheme.colorScheme.onPrimary else primary,
-                modifier = Modifier.size(25.dp)
+                modifier = Modifier.size(24.dp)
             )
         }
     }

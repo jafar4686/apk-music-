@@ -1,6 +1,6 @@
 {
   "name": "ASD MUSIC",
-  "description": "ASD MUSIC v5.1.0 is a 120 Hz Liquid Glass music player with animated typewriter splash & sound effects, Theme Studio (Halloween, Winter Snow, Christmas & more), Telegram-style nav & settings, .txt batch link imports, top download banner, and offline resumable downloads.",
+  "description": "ASD MUSIC v5.2.0 is a 120 Hz Liquid Glass music player rebuilt with a Liquid Glass soundwave hero showcase, Quick Picks carousel, full-screen ambient artwork & vinyl player with interactive waveform scrubber, Theme Studio, .txt batch imports, and offline resumable downloads.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }
