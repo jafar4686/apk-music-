@@ -1,6 +1,6 @@
 {
   "name": "ASD MUSIC",
-  "description": "ASD MUSIC v5.0.0 is a 120 FPS music player with pure white and dark themes, online listening rooms with room codes, Instagram & parallel resumable downloads inside Settings, and play counters.",
+  "description": "ASD MUSIC v5.0.0 is a 120 FPS music player with pure white and dark themes, standalone Instagram & parallel resumable downloads inside Settings, and play counters.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

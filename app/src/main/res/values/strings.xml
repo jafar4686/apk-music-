@@ -24,6 +24,5 @@
     <string name="updates_section">App Updates</string>
     <string name="updates_repo_hint">GitHub repository (owner/repo)</string>
     <string name="check_updates_label">Check for Updates</string>
-    <string name="rooms_section">Online Listening Rooms</string>
     <string name="version_label">ASD MUSIC v5.0.0</string>
 </resources>

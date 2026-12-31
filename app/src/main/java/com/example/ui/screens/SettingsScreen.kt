@@ -28,7 +28,6 @@ import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Equalizer
-import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.Link
@@ -88,13 +87,11 @@ fun SettingsScreen(
     autoPlayNext: Boolean,
     downloadPreferences: DownloadPreferences,
     downloadSummary: DownloadSummary,
-    activeRoomCode: String?,
     updateRepoSlug: String,
     updateState: AppUpdateUiState,
     totalPlayCount: Int,
     tracks: List<Track>,
     onOpenDownloads: () -> Unit,
-    onOpenRooms: () -> Unit,
     onToggleDarkMode: (Boolean) -> Unit,
     onToggleAutoPlayNext: (Boolean) -> Unit,
     onSetWifiOnly: (Boolean) -> Unit,
@@ -152,55 +149,33 @@ fun SettingsScreen(
                 }
             }
 
-            // Quick Access Menu: Standalone Downloads & Online Listening Rooms
+            // Quick Access Menu: Standalone Downloads
             item(key = "quick_access_card") {
                 Card(
                     shape = RoundedCornerShape(20.dp),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                     border = BorderStroke(1.dp, PlusBlue.copy(alpha = 0.35f))
                 ) {
-                    Column {
-                        SettingsNavRow(
-                            icon = Icons.Rounded.Download,
-                            iconTint = CyanAccent,
-                            title = stringResource(R.string.tab_downloads),
-                            subtitle = if (downloadSummary.activeCount > 0) {
-                                "${downloadSummary.activeCount} active • ${formatSpeed(downloadSummary.combinedSpeedBytesPerSec)}"
-                            } else if (downloadSummary.badgeCount > 0) {
-                                "${downloadSummary.badgeCount} waiting in queue"
-                            } else {
-                                "Open Instagram & parallel download queue"
-                            },
-                            badgeText = if (downloadSummary.badgeCount > 0) {
-                                downloadSummary.badgeCount.coerceAtMost(99).toString()
-                            } else {
-                                null
-                            },
-                            badgeColor = PlusBlue,
-                            onClick = onOpenDownloads,
-                            testTag = "settings_open_downloads_row"
-                        )
-
-                        HorizontalDivider(
-                            color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f),
-                            modifier = Modifier.padding(horizontal = 16.dp)
-                        )
-
-                        SettingsNavRow(
-                            icon = Icons.Rounded.Groups,
-                            iconTint = EmeraldAccent,
-                            title = stringResource(R.string.rooms_section),
-                            subtitle = if (!activeRoomCode.isNullOrBlank()) {
-                                "Connected to room $activeRoomCode • Tap to open"
-                            } else {
-                                "Create or join a room online with a 6-digit code"
-                            },
-                            badgeText = activeRoomCode,
-                            badgeColor = EmeraldAccent,
-                            onClick = onOpenRooms,
-                            testTag = "settings_open_rooms_row"
-                        )
-                    }
+                    SettingsNavRow(
+                        icon = Icons.Rounded.Download,
+                        iconTint = CyanAccent,
+                        title = stringResource(R.string.tab_downloads),
+                        subtitle = if (downloadSummary.activeCount > 0) {
+                            "${downloadSummary.activeCount} active • ${formatSpeed(downloadSummary.combinedSpeedBytesPerSec)}"
+                        } else if (downloadSummary.badgeCount > 0) {
+                            "${downloadSummary.badgeCount} waiting in queue"
+                        } else {
+                            "Open Instagram & parallel download queue"
+                        },
+                        badgeText = if (downloadSummary.badgeCount > 0) {
+                            downloadSummary.badgeCount.coerceAtMost(99).toString()
+                        } else {
+                            null
+                        },
+                        badgeColor = PlusBlue,
+                        onClick = onOpenDownloads,
+                        testTag = "settings_open_downloads_row"
+                    )
                 }
             }
 
@@ -553,7 +528,7 @@ fun SettingsScreen(
                                 fontWeight = FontWeight.ExtraBold
                             )
                             Text(
-                                text = "• Brand-new package ID for clean installation without conflicts\n• Classic v4.8 2-tab layout (Sound & Settings) restored\n• Standalone Downloads menu moved cleanly inside Settings\n• Multi-device Online Listening Rooms with 6-character codes\n• Fresh v5.0 glowing vinyl icon & 120 Hz smooth rendering",
+                                text = "• Brand-new package ID for clean installation without conflicts\n• Classic v4.8 2-tab layout (Sound & Settings) restored\n• Standalone Downloads menu moved cleanly inside Settings\n• Instagram links & 4x parallel resumable background downloads\n• Fresh v5.0 glowing vinyl icon & 120 Hz smooth rendering",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )

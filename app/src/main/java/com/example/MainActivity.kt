@@ -62,7 +62,6 @@ import com.example.ui.components.AddSongDialog
 import com.example.ui.components.FullPlayerModal
 import com.example.ui.components.MiniPlayerBar
 import com.example.ui.screens.DownloadsScreen
-import com.example.ui.screens.RoomsScreen
 import com.example.ui.screens.SettingsScreen
 import com.example.ui.screens.SongsScreen
 import com.example.ui.screens.SplashScreen
@@ -237,8 +236,6 @@ fun MainScreenContent(
     val showAddSongDialog by viewModel.showAddSongDialog.collectAsStateWithLifecycle()
     val sharedUrlDraft by viewModel.sharedUrlDraft.collectAsStateWithLifecycle()
     val snackMessage by viewModel.snackMessage.collectAsStateWithLifecycle()
-    val activeRoomCode by viewModel.activeRoomCode.collectAsStateWithLifecycle()
-    val positionState by viewModel.positionState.collectAsStateWithLifecycle()
 
     val snackbarHostState = remember { SnackbarHostState() }
 
@@ -252,7 +249,7 @@ fun MainScreenContent(
     BackHandler(enabled = playbackState.isFullPlayerVisible) {
         viewModel.setFullPlayerVisible(false)
     }
-    BackHandler(enabled = !playbackState.isFullPlayerVisible && (currentScreen == AppScreen.DOWNLOADS || currentScreen == AppScreen.ROOMS)) {
+    BackHandler(enabled = !playbackState.isFullPlayerVisible && currentScreen == AppScreen.DOWNLOADS) {
         viewModel.navigateTo(AppScreen.SETTINGS)
     }
     BackHandler(enabled = !playbackState.isFullPlayerVisible && currentScreen == AppScreen.SETTINGS) {
@@ -306,8 +303,7 @@ fun MainScreenContent(
 
                         NavigationBarItem(
                             selected = currentScreen == AppScreen.SETTINGS ||
-                                currentScreen == AppScreen.DOWNLOADS ||
-                                currentScreen == AppScreen.ROOMS,
+                                currentScreen == AppScreen.DOWNLOADS,
                             onClick = { viewModel.navigateTo(AppScreen.SETTINGS) },
                             icon = {
                                 BadgedBox(
@@ -387,33 +383,17 @@ fun MainScreenContent(
                     )
                 }
 
-                AppScreen.ROOMS -> {
-                    RoomsScreen(
-                        currentTrack = playbackState.currentTrack,
-                        isPlaying = playbackState.isPlaying,
-                        currentPositionMs = positionState.currentPositionMs,
-                        onBack = { viewModel.navigateTo(AppScreen.SETTINGS) },
-                        onRoomMessage = { viewModel.showMessage(it) },
-                        onActiveRoomChanged = { viewModel.setActiveRoomCode(it?.roomCode) },
-                        onSyncRemotePlayback = { room, forcePlay ->
-                            viewModel.syncRemoteRoomPlayback(room, forcePlay)
-                        }
-                    )
-                }
-
                 AppScreen.SETTINGS -> {
                     SettingsScreen(
                         isDarkMode = isDarkMode,
                         autoPlayNext = soundSettings.autoPlayNext,
                         downloadPreferences = downloadPreferences,
                         downloadSummary = downloadSummary,
-                        activeRoomCode = activeRoomCode,
                         updateRepoSlug = updateRepoSlug,
                         updateState = updateState,
                         totalPlayCount = totalPlayCount,
                         tracks = tracks,
                         onOpenDownloads = { viewModel.navigateTo(AppScreen.DOWNLOADS) },
-                        onOpenRooms = { viewModel.navigateTo(AppScreen.ROOMS) },
                         onToggleDarkMode = { viewModel.setDarkMode(it) },
                         onToggleAutoPlayNext = { viewModel.setAutoPlayNext(it) },
                         onSetWifiOnly = { viewModel.setWifiOnlyDownloads(it) },
