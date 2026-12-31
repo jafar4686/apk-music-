@@ -16,7 +16,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.example.ui.theme.PlusBlue
 import kotlin.math.abs
 
 @Composable
@@ -26,6 +25,7 @@ fun SpeedAdjustmentBar(
     modifier: Modifier = Modifier
 ) {
     val speeds = listOf(0.75f, 1.0f, 1.25f, 1.5f, 2.0f)
+    val primary = MaterialTheme.colorScheme.primary
 
     Row(
         modifier = modifier.fillMaxWidth(),
@@ -40,15 +40,15 @@ fun SpeedAdjustmentBar(
                 contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp),
                 border = BorderStroke(
                     width = if (selected) 1.5.dp else 1.dp,
-                    color = if (selected) PlusBlue else MaterialTheme.colorScheme.outline
+                    color = if (selected) primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)
                 ),
                 colors = ButtonDefaults.outlinedButtonColors(
-                    containerColor = if (selected) PlusBlue.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surface.copy(alpha = 0.65f),
-                    contentColor = if (selected) PlusBlue else MaterialTheme.colorScheme.onSurfaceVariant
+                    containerColor = if (selected) primary.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surface.copy(alpha = 0.45f),
+                    contentColor = if (selected) primary else MaterialTheme.colorScheme.onSurfaceVariant
                 ),
                 modifier = Modifier
                     .weight(1f)
-                    .height(40.dp)
+                    .height(48.dp)
                     .testTag("speed_chip_${label}")
             ) {
                 Text(

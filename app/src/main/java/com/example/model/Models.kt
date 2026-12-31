@@ -126,3 +126,12 @@ data class DownloadSummary(
         get() = activeCount + queuedCount + waitingCount
 }
 
+data class TopDownloadBannerState(
+    val id: Long = 0L,
+    val title: String,
+    val subtitle: String,
+    val progressFraction: Float? = null,
+    val isCompleted: Boolean = false,
+    val isError: Boolean = false,
+    val badgeCount: Int = 0
+)

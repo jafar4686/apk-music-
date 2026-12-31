@@ -26,9 +26,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.download.InstagramLinkResolver
-import com.example.ui.theme.CyanAccent
-import com.example.ui.theme.PlusBlue
-import com.example.ui.theme.RoseAccent
+import com.example.ui.theme.LocalAppThemeExtra
 
 @Composable
 fun AddSongDialog(
@@ -36,6 +34,10 @@ fun AddSongDialog(
     onDismiss: () -> Unit,
     onQueueDownload: (urls: List<String>, title: String, artist: String) -> Unit
 ) {
+    val primary = MaterialTheme.colorScheme.primary
+    val secondary = MaterialTheme.colorScheme.secondary
+    val extra = LocalAppThemeExtra.current
+
     var rawLinks by remember(initialUrl) { mutableStateOf(initialUrl) }
     var title by remember { mutableStateOf("") }
     var artist by remember { mutableStateOf("") }
@@ -51,7 +53,8 @@ fun AddSongDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        shape = RoundedCornerShape(22.dp),
+        shape = RoundedCornerShape(24.dp),
+        containerColor = MaterialTheme.colorScheme.surface,
         title = {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
@@ -59,7 +62,7 @@ fun AddSongDialog(
                     fontWeight = FontWeight.Bold
                 )
                 Text(
-                    text = "Paste one or multiple links (one per line) for parallel resumable downloads.",
+                    text = "Paste one or multiple links (one per line), or import a .txt file from Songs or Downloads.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -75,28 +78,29 @@ fun AddSongDialog(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
+                        val badgeColor = if (hasInstagram) extra.dangerColor else primary
                         Surface(
                             shape = RoundedCornerShape(8.dp),
-                            color = (if (hasInstagram) RoseAccent else PlusBlue).copy(alpha = 0.14f)
+                            color = badgeColor.copy(alpha = 0.14f)
                         ) {
                             Text(
                                 text = if (hasInstagram) "Instagram Detected" else "Direct Audio URL",
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.Bold,
-                                color = if (hasInstagram) RoseAccent else PlusBlue,
+                                color = badgeColor,
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                             )
                         }
                         if (parsedUrls.size > 1) {
                             Surface(
                                 shape = RoundedCornerShape(8.dp),
-                                color = CyanAccent.copy(alpha = 0.16f)
+                                color = secondary.copy(alpha = 0.16f)
                             ) {
                                 Text(
                                     text = "${parsedUrls.size} links queued",
                                     style = MaterialTheme.typography.labelMedium,
                                     fontWeight = FontWeight.Bold,
-                                    color = CyanAccent,
+                                    color = secondary,
                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                                 )
                             }
@@ -111,6 +115,7 @@ fun AddSongDialog(
                     placeholder = { Text("https://www.instagram.com/reel/...") },
                     minLines = 2,
                     maxLines = 4,
+                    shape = RoundedCornerShape(14.dp),
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("add_song_url_input")
@@ -122,6 +127,7 @@ fun AddSongDialog(
                         onValueChange = { title = it },
                         label = { Text("Song Title (optional)") },
                         singleLine = true,
+                        shape = RoundedCornerShape(14.dp),
                         modifier = Modifier
                             .fillMaxWidth()
                             .testTag("add_song_title_input")
@@ -131,6 +137,7 @@ fun AddSongDialog(
                         onValueChange = { artist = it },
                         label = { Text("Artist (optional)") },
                         singleLine = true,
+                        shape = RoundedCornerShape(14.dp),
                         modifier = Modifier
                             .fillMaxWidth()
                             .testTag("add_song_artist_input")
@@ -142,7 +149,8 @@ fun AddSongDialog(
             Button(
                 onClick = { onQueueDownload(parsedUrls, title, artist) },
                 enabled = parsedUrls.isNotEmpty(),
-                colors = ButtonDefaults.buttonColors(containerColor = PlusBlue),
+                colors = ButtonDefaults.buttonColors(containerColor = primary),
+                shape = RoundedCornerShape(14.dp),
                 modifier = Modifier
                     .height(48.dp)
                     .testTag("add_song_confirm_button")

@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
@@ -7,6 +8,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,7 +26,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -32,6 +34,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AddLink
 import androidx.compose.material.icons.rounded.AudioFile
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Equalizer
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -40,8 +43,6 @@ import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
@@ -49,6 +50,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -59,6 +61,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -70,8 +73,9 @@ import com.example.model.Track
 import com.example.model.TrackFilter
 import com.example.ui.components.SpeedAdjustmentBar
 import com.example.ui.components.TrackListItem
-import com.example.ui.theme.PlusBlue
-import com.example.ui.theme.RoseAccent
+import com.example.ui.components.liquidGlassSurface
+import com.example.ui.components.springPressScale
+import com.example.ui.theme.LocalAppThemeExtra
 
 @Composable
 fun SongsScreen(
@@ -90,9 +94,14 @@ fun SongsScreen(
     onStop: () -> Unit,
     onToggleFavorite: (String) -> Unit,
     onOpenAddSong: () -> Unit,
-    onPickAudioUri: (android.net.Uri) -> Unit,
+    onPickAudioUri: (Uri) -> Unit,
+    onImportTxtUri: (Uri) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val extra = LocalAppThemeExtra.current
+    val primary = MaterialTheme.colorScheme.primary
+    val secondary = MaterialTheme.colorScheme.secondary
+
     var searchQuery by remember { mutableStateOf("") }
     var activeFilter by remember { mutableStateOf(TrackFilter.ALL) }
 
@@ -101,6 +110,14 @@ fun SongsScreen(
     ) { uri ->
         if (uri != null) {
             onPickAudioUri(uri)
+        }
+    }
+
+    val txtPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            onImportTxtUri(uri)
         }
     }
 
@@ -130,11 +147,11 @@ fun SongsScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .widthIn(max = 700.dp),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 104.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 168.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // Header without Day/Night toggle (moved to Settings Switch)
-            item {
+            // Glass Studio Header
+            item(key = "songs_header") {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -149,7 +166,7 @@ fun SongsScreen(
                             contentDescription = "ASD MUSIC",
                             contentScale = ContentScale.Crop,
                             modifier = Modifier
-                                .size(40.dp)
+                                .size(44.dp)
                                 .clip(CircleShape)
                         )
                         Column {
@@ -159,18 +176,17 @@ fun SongsScreen(
                                 fontWeight = FontWeight.ExtraBold
                             )
                             Text(
-                                text = "${tracks.size} songs in library",
+                                text = "${tracks.size} songs • ${extra.spec.title}",
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }
 
-                    // Total song plays pill
                     Surface(
                         shape = RoundedCornerShape(50),
-                        color = PlusBlue.copy(alpha = 0.12f),
-                        border = BorderStroke(1.dp, PlusBlue.copy(alpha = 0.35f)),
+                        color = primary.copy(alpha = 0.14f),
+                        border = BorderStroke(1.dp, primary.copy(alpha = 0.36f)),
                         modifier = Modifier.testTag("header_total_plays_badge")
                     ) {
                         Row(
@@ -181,119 +197,130 @@ fun SongsScreen(
                             Icon(
                                 imageVector = Icons.Rounded.Equalizer,
                                 contentDescription = null,
-                                tint = PlusBlue,
+                                tint = primary,
                                 modifier = Modifier.size(16.dp)
                             )
                             Text(
-                                text = "Total Plays: $totalPlayCount",
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.Bold,
-                                color = PlusBlue
+                                text = "Plays: $totalPlayCount",
+                                style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
+                                fontWeight = FontWeight.ExtraBold,
+                                color = primary
                             )
                         }
                     }
                 }
             }
 
-            // Quick Play & Stop Card + Inline Speed Bar
-            item {
-                Card(
-                    shape = RoundedCornerShape(20.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.6f))
+            // Quick Play & Stop Liquid Glass Deck + Inline Speed Bar
+            item(key = "quick_deck") {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .liquidGlassSurface(
+                            shape = RoundedCornerShape(24.dp),
+                            strong = true,
+                            elevation = 8.dp
+                        )
+                        .padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = currentTrack?.title ?: "Ready to Play",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Text(
-                                    text = if (currentTrack != null) {
-                                        "${currentTrack.artist} • Played ${currentTrack.playCount}×"
-                                    } else {
-                                        "Tap Play to start continuous playback"
-                                    },
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-
-                            Spacer(modifier = Modifier.width(8.dp))
-
-                            // Generous Play/Pause and Stop Buttons
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(50.dp)
-                                        .clip(CircleShape)
-                                        .background(PlusBlue)
-                                        .clickable(onClick = onTogglePlayPause)
-                                        .testTag("songs_quick_play_pause"),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                                        contentDescription = if (isPlaying) "Pause" else "Play",
-                                        tint = MaterialTheme.colorScheme.onPrimary,
-                                        modifier = Modifier.size(28.dp)
-                                    )
-                                }
-
-                                Box(
-                                    modifier = Modifier
-                                        .size(50.dp)
-                                        .clip(CircleShape)
-                                        .background(
-                                            if (isStopped) MaterialTheme.colorScheme.surface
-                                            else RoseAccent.copy(alpha = 0.16f)
-                                        )
-                                        .clickable(enabled = currentTrack != null, onClick = onStop)
-                                        .testTag("songs_quick_stop"),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Stop,
-                                        contentDescription = "Stop",
-                                        tint = if (isStopped || currentTrack == null) {
-                                            MaterialTheme.colorScheme.onSurfaceVariant
-                                        } else {
-                                            RoseAccent
-                                        },
-                                        modifier = Modifier.size(26.dp)
-                                    )
-                                }
-                            }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = currentTrack?.title ?: "Ready to Play",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.ExtraBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = if (currentTrack != null) {
+                                    "${currentTrack.artist} • Played ${currentTrack.playCount}×"
+                                } else {
+                                    "Tap Play for continuous playback"
+                                },
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
 
-                        SpeedAdjustmentBar(
-                            playbackSpeed = playbackSpeed,
-                            onSetPlaybackSpeed = onSetPlaybackSpeed
-                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            val playInteraction = remember { MutableInteractionSource() }
+                            Box(
+                                modifier = Modifier
+                                    .size(50.dp)
+                                    .springPressScale(playInteraction, 0.90f)
+                                    .clip(CircleShape)
+                                    .background(Brush.linearGradient(listOf(primary, secondary)))
+                                    .clickable(
+                                        interactionSource = playInteraction,
+                                        indication = null,
+                                        onClick = onTogglePlayPause
+                                    )
+                                    .testTag("songs_quick_play_pause"),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                                    contentDescription = if (isPlaying) "Pause" else "Play",
+                                    tint = MaterialTheme.colorScheme.onPrimary,
+                                    modifier = Modifier.size(28.dp)
+                                )
+                            }
+
+                            val stopInteraction = remember { MutableInteractionSource() }
+                            Box(
+                                modifier = Modifier
+                                    .size(50.dp)
+                                    .springPressScale(stopInteraction, 0.90f)
+                                    .clip(CircleShape)
+                                    .background(
+                                        if (isStopped) MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f)
+                                        else extra.dangerColor.copy(alpha = 0.16f)
+                                    )
+                                    .clickable(
+                                        interactionSource = stopInteraction,
+                                        indication = null,
+                                        enabled = currentTrack != null,
+                                        onClick = onStop
+                                    )
+                                    .testTag("songs_quick_stop"),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Stop,
+                                    contentDescription = "Stop",
+                                    tint = if (isStopped || currentTrack == null) {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    } else {
+                                        extra.dangerColor
+                                    },
+                                    modifier = Modifier.size(26.dp)
+                                )
+                            }
+                        }
                     }
+
+                    SpeedAdjustmentBar(
+                        playbackSpeed = playbackSpeed,
+                        onSetPlaybackSpeed = onSetPlaybackSpeed
+                    )
                 }
             }
 
-            // Search Field
-            item {
+            // Glass Search Field
+            item(key = "songs_search") {
                 OutlinedTextField(
                     value = searchQuery,
                     onValueChange = { searchQuery = it },
@@ -307,15 +334,21 @@ fun SongsScreen(
                         }
                     },
                     singleLine = true,
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(18.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = primary,
+                        unfocusedBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.55f),
+                        focusedContainerColor = extra.glassSurfaceStrong,
+                        unfocusedContainerColor = extra.glassSurface
+                    ),
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("songs_search_input")
                 )
             }
 
-            // Filter & Add Row
-            item {
+            // Filters + Pick File + Import .txt + Instagram/URL
+            item(key = "songs_filters") {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -328,46 +361,68 @@ fun SongsScreen(
                         onClick = { activeFilter = TrackFilter.ALL },
                         label = { Text("All (${tracks.size})") },
                         colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = PlusBlue.copy(alpha = 0.15f),
-                            selectedLabelColor = PlusBlue
+                            selectedContainerColor = primary.copy(alpha = 0.18f),
+                            selectedLabelColor = primary
                         ),
-                        modifier = Modifier.testTag("filter_all")
+                        modifier = Modifier
+                            .height(48.dp)
+                            .testTag("filter_all")
                     )
                     FilterChip(
                         selected = activeFilter == TrackFilter.FAVORITES,
                         onClick = { activeFilter = TrackFilter.FAVORITES },
                         label = { Text("Favorites") },
                         colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = PlusBlue.copy(alpha = 0.15f),
-                            selectedLabelColor = PlusBlue
+                            selectedContainerColor = primary.copy(alpha = 0.18f),
+                            selectedLabelColor = primary
                         ),
-                        modifier = Modifier.testTag("filter_favorites")
+                        modifier = Modifier
+                            .height(48.dp)
+                            .testTag("filter_favorites")
                     )
                     FilterChip(
                         selected = activeFilter == TrackFilter.MOST_PLAYED,
                         onClick = { activeFilter = TrackFilter.MOST_PLAYED },
                         label = { Text("Most Played") },
                         colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = PlusBlue.copy(alpha = 0.15f),
-                            selectedLabelColor = PlusBlue
+                            selectedContainerColor = primary.copy(alpha = 0.18f),
+                            selectedLabelColor = primary
                         ),
-                        modifier = Modifier.testTag("filter_most_played")
+                        modifier = Modifier
+                            .height(48.dp)
+                            .testTag("filter_most_played")
                     )
                     OutlinedButton(
                         onClick = { audioPickerLauncher.launch(arrayOf("audio/*")) },
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(14.dp),
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                        modifier = Modifier.height(48.dp).testTag("pick_audio_button")
+                        modifier = Modifier
+                            .height(48.dp)
+                            .testTag("pick_audio_button")
                     ) {
                         Icon(Icons.Rounded.AudioFile, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(6.dp))
                         Text("Pick File", style = MaterialTheme.typography.labelMedium)
                     }
                     OutlinedButton(
-                        onClick = onOpenAddSong,
-                        shape = RoundedCornerShape(12.dp),
+                        onClick = { txtPickerLauncher.launch(arrayOf("text/plain", "*/*")) },
+                        shape = RoundedCornerShape(14.dp),
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                        modifier = Modifier.height(48.dp).testTag("add_url_button")
+                        modifier = Modifier
+                            .height(48.dp)
+                            .testTag("import_txt_button")
+                    ) {
+                        Icon(Icons.Rounded.Description, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Import .txt", style = MaterialTheme.typography.labelMedium)
+                    }
+                    OutlinedButton(
+                        onClick = onOpenAddSong,
+                        shape = RoundedCornerShape(14.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                        modifier = Modifier
+                            .height(48.dp)
+                            .testTag("add_url_button")
                     ) {
                         Icon(Icons.Rounded.AddLink, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(6.dp))
@@ -378,41 +433,42 @@ fun SongsScreen(
 
             // Optional Device Audio Scan Prompt
             if (!hasPermissions) {
-                item {
-                    Card(
-                        shape = RoundedCornerShape(16.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f))
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(12.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = "Scan device storage for your local music files",
-                                style = MaterialTheme.typography.bodyMedium,
-                                modifier = Modifier.weight(1f)
+                item(key = "scan_prompt") {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .liquidGlassSurface(
+                                shape = RoundedCornerShape(20.dp),
+                                accentBorder = primary.copy(alpha = 0.45f)
                             )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Button(
-                                onClick = onRequestPermissions,
-                                colors = ButtonDefaults.buttonColors(containerColor = PlusBlue),
-                                shape = RoundedCornerShape(12.dp),
-                                modifier = Modifier.height(48.dp).testTag("scan_device_button")
-                            ) {
-                                Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text("Scan")
-                            }
+                            .padding(14.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Allow audio access to load all songs from your device",
+                            style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Button(
+                            onClick = onRequestPermissions,
+                            colors = ButtonDefaults.buttonColors(containerColor = primary),
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier
+                                .height(48.dp)
+                                .testTag("scan_device_button")
+                        ) {
+                            Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text("Allow")
                         }
                     }
                 }
             }
 
             if (filteredTracks.isEmpty()) {
-                item {
+                item(key = "empty_songs") {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -427,14 +483,15 @@ fun SongsScreen(
                     }
                 }
             } else {
-                items(
+                itemsIndexed(
                     items = filteredTracks,
-                    key = { it.id },
-                    contentType = { "track_item" }
-                ) { track ->
+                    key = { _, item -> item.id },
+                    contentType = { _, _ -> "track_item" }
+                ) { index, track ->
                     val isCurrent = currentTrack?.id == track.id
                     TrackListItem(
                         track = track,
+                        trackNumber = index + 1,
                         isCurrentTrack = isCurrent,
                         isPlaying = isCurrent && isPlaying,
                         isFavorite = favoriteTrackIds.contains(track.id),

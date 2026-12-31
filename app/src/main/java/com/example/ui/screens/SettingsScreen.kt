@@ -1,7 +1,9 @@
 package com.example.ui.screens
 
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -23,14 +25,15 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.BlurOn
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.ChevronRight
-import androidx.compose.material.icons.rounded.DarkMode
+import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Equalizer
 import androidx.compose.material.icons.rounded.LibraryMusic
-import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.Link
+import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Save
@@ -39,8 +42,6 @@ import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -59,7 +60,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
@@ -74,16 +74,14 @@ import com.example.model.DownloadPreferences
 import com.example.model.DownloadSummary
 import com.example.model.Track
 import com.example.ui.components.AppUpdatesCard
-import com.example.ui.theme.AmberAccent
-import com.example.ui.theme.CyanAccent
-import com.example.ui.theme.EmeraldAccent
-import com.example.ui.theme.PlusBlue
-import com.example.ui.theme.RoseAccent
+import com.example.ui.components.TelegramSquircleIcon
+import com.example.ui.components.liquidGlassSurface
+import com.example.ui.theme.LocalAppThemeExtra
 import com.example.update.AppUpdateUiState
 
 @Composable
 fun SettingsScreen(
-    isDarkMode: Boolean,
+    liquidGlassEnabled: Boolean,
     autoPlayNext: Boolean,
     downloadPreferences: DownloadPreferences,
     downloadSummary: DownloadSummary,
@@ -91,8 +89,10 @@ fun SettingsScreen(
     updateState: AppUpdateUiState,
     totalPlayCount: Int,
     tracks: List<Track>,
+    onOpenThemes: () -> Unit,
     onOpenDownloads: () -> Unit,
-    onToggleDarkMode: (Boolean) -> Unit,
+    onImportTxtUri: (Uri) -> Unit,
+    onToggleLiquidGlass: (Boolean) -> Unit,
     onToggleAutoPlayNext: (Boolean) -> Unit,
     onSetWifiOnly: (Boolean) -> Unit,
     onSetAutoResume: (Boolean) -> Unit,
@@ -103,11 +103,23 @@ fun SettingsScreen(
     onResetPlayCounts: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val extra = LocalAppThemeExtra.current
+    val primary = MaterialTheme.colorScheme.primary
+    val secondary = MaterialTheme.colorScheme.secondary
+
     val topTrack = remember(tracks) {
         tracks.maxByOrNull { it.playCount }?.takeIf { it.playCount > 0 }
     }
     var extractorInput by remember(downloadPreferences.customExtractorApiUrl) {
         mutableStateOf(downloadPreferences.customExtractorApiUrl)
+    }
+
+    val txtPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            onImportTxtUri(uri)
+        }
     }
 
     Box(
@@ -120,288 +132,304 @@ fun SettingsScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .widthIn(max = 700.dp),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 104.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 168.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            // Telegram-style Large Header
             item(key = "settings_header") {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        text = stringResource(R.string.settings_title),
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.ExtraBold
-                    )
+                    Column {
+                        Text(
+                            text = stringResource(R.string.settings_title),
+                            style = MaterialTheme.typography.headlineSmall,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                        Text(
+                            text = "${extra.spec.title} • ${if (liquidGlassEnabled) "Liquid Glass ON" else "Solid Mode"}",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                     Surface(
                         shape = RoundedCornerShape(50),
-                        color = PlusBlue.copy(alpha = 0.14f)
+                        color = primary.copy(alpha = 0.14f),
+                        border = BorderStroke(1.dp, primary.copy(alpha = 0.3f))
                     ) {
                         Text(
                             text = "v${BuildConfig.VERSION_NAME}",
                             style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.Bold,
-                            color = PlusBlue,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = primary,
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
                         )
                     }
                 }
             }
 
-            // Quick Access Menu: Standalone Downloads
-            item(key = "quick_access_card") {
-                Card(
-                    shape = RoundedCornerShape(20.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    border = BorderStroke(1.dp, PlusBlue.copy(alpha = 0.35f))
+            // Section 1: Appearance & Theme Studio
+            item(key = "appearance_heading") {
+                TelegramSectionHeader("APPEARANCE & THEMES")
+            }
+
+            item(key = "appearance_group") {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .liquidGlassSurface(shape = RoundedCornerShape(22.dp), strong = true)
                 ) {
                     SettingsNavRow(
-                        icon = Icons.Rounded.Download,
-                        iconTint = CyanAccent,
-                        title = stringResource(R.string.tab_downloads),
-                        subtitle = if (downloadSummary.activeCount > 0) {
-                            "${downloadSummary.activeCount} active • ${formatSpeed(downloadSummary.combinedSpeedBytesPerSec)}"
-                        } else if (downloadSummary.badgeCount > 0) {
-                            "${downloadSummary.badgeCount} waiting in queue"
+                        icon = Icons.Rounded.Palette,
+                        iconTint = primary,
+                        title = "Theme Studio",
+                        subtitle = "Halloween, Winter Snow, Christmas & 5 more",
+                        badgeText = extra.spec.title,
+                        badgeColor = primary,
+                        onClick = onOpenThemes,
+                        testTag = "settings_open_themes_row"
+                    )
+
+                    SettingsDivider()
+
+                    SettingsSwitchRow(
+                        icon = Icons.Rounded.BlurOn,
+                        iconTint = secondary,
+                        title = "Liquid Glass Mode",
+                        subtitle = if (liquidGlassEnabled) {
+                            "Translucent frosted glass & specular glow active"
                         } else {
-                            "Open Instagram & parallel download queue"
+                            "Classic solid cards enabled"
                         },
-                        badgeText = if (downloadSummary.badgeCount > 0) {
-                            downloadSummary.badgeCount.coerceAtMost(99).toString()
-                        } else {
-                            null
-                        },
-                        badgeColor = PlusBlue,
-                        onClick = onOpenDownloads,
-                        testTag = "settings_open_downloads_row"
+                        checked = liquidGlassEnabled,
+                        checkedTrackColor = primary,
+                        onCheckedChange = onToggleLiquidGlass,
+                        testTag = "settings_liquid_glass_switch"
                     )
                 }
             }
 
-            // Appearance & Playback Switches
-            item(key = "appearance_heading") {
-                Text(
-                    text = stringResource(R.string.appearance_section),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
-                )
+            // Section 2: Downloads & Batch Import
+            item(key = "downloads_nav_heading") {
+                TelegramSectionHeader("DOWNLOADS & IMPORT")
             }
 
-            item(key = "appearance_card") {
-                Card(
-                    shape = RoundedCornerShape(20.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.6f))
+            item(key = "downloads_nav_group") {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .liquidGlassSurface(
+                            shape = RoundedCornerShape(22.dp),
+                            strong = true,
+                            accentBorder = if (downloadSummary.badgeCount > 0) primary.copy(alpha = 0.45f) else null
+                        )
                 ) {
-                    Column {
-                        SettingsSwitchRow(
-                            icon = if (isDarkMode) Icons.Rounded.DarkMode else Icons.Rounded.LightMode,
-                            iconTint = if (isDarkMode) PlusBlue else AmberAccent,
-                            title = stringResource(R.string.day_night_mode),
-                            subtitle = if (isDarkMode) "Night Mode Active" else "Day Mode Active (Pure White)",
-                            checked = isDarkMode,
-                            checkedTrackColor = PlusBlue,
-                            onCheckedChange = onToggleDarkMode,
-                            testTag = "settings_dark_mode_switch"
-                        )
+                    SettingsNavRow(
+                        icon = Icons.Rounded.Download,
+                        iconTint = secondary,
+                        title = stringResource(R.string.tab_downloads),
+                        subtitle = if (downloadSummary.activeCount > 0) {
+                            "${downloadSummary.activeCount} active • ${formatSpeed(downloadSummary.combinedSpeedBytesPerSec)}"
+                        } else if (downloadSummary.badgeCount > 0) {
+                            "${downloadSummary.badgeCount} waiting — resumes automatically"
+                        } else {
+                            "Offline resumable queue & Instagram links"
+                        },
+                        badgeText = if (downloadSummary.badgeCount > 0) {
+                            downloadSummary.badgeCount.coerceAtMost(99).toString()
+                        } else null,
+                        badgeColor = primary,
+                        onClick = onOpenDownloads,
+                        testTag = "settings_open_downloads_row"
+                    )
 
-                        HorizontalDivider(
-                            color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f),
-                            modifier = Modifier.padding(horizontal = 16.dp)
-                        )
+                    SettingsDivider()
 
-                        SettingsSwitchRow(
-                            icon = Icons.Rounded.QueueMusic,
-                            iconTint = EmeraldAccent,
-                            title = stringResource(R.string.auto_advance_title),
-                            subtitle = stringResource(R.string.auto_advance_subtitle),
-                            checked = autoPlayNext,
-                            checkedTrackColor = EmeraldAccent,
-                            onCheckedChange = onToggleAutoPlayNext,
-                            testTag = "settings_auto_advance_switch"
-                        )
-                    }
+                    SettingsNavRow(
+                        icon = Icons.Rounded.Description,
+                        iconTint = extra.successColor,
+                        title = "Import .txt Links File",
+                        subtitle = "Pick a text file with one song link per line",
+                        badgeText = "TXT",
+                        badgeColor = extra.successColor,
+                        onClick = { txtPickerLauncher.launch(arrayOf("text/plain", "*/*")) },
+                        testTag = "settings_import_txt_row"
+                    )
                 }
             }
 
-            // Downloads & Instagram Settings Section
-            item(key = "downloads_heading") {
-                Text(
-                    text = stringResource(R.string.downloads_section),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
-                )
+            // Section 3: Playback
+            item(key = "playback_heading") {
+                TelegramSectionHeader("PLAYBACK")
             }
 
-            item(key = "downloads_card") {
-                Card(
-                    shape = RoundedCornerShape(20.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.6f))
+            item(key = "playback_group") {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .liquidGlassSurface(shape = RoundedCornerShape(22.dp))
                 ) {
-                    Column {
-                        SettingsSwitchRow(
-                            icon = Icons.Rounded.Wifi,
-                            iconTint = CyanAccent,
-                            title = stringResource(R.string.wifi_only_title),
-                            subtitle = stringResource(R.string.wifi_only_subtitle),
-                            checked = downloadPreferences.wifiOnly,
-                            checkedTrackColor = CyanAccent,
-                            onCheckedChange = onSetWifiOnly,
-                            testTag = "settings_wifi_only_switch"
-                        )
+                    SettingsSwitchRow(
+                        icon = Icons.Rounded.QueueMusic,
+                        iconTint = extra.successColor,
+                        title = stringResource(R.string.auto_advance_title),
+                        subtitle = stringResource(R.string.auto_advance_subtitle),
+                        checked = autoPlayNext,
+                        checkedTrackColor = extra.successColor,
+                        onCheckedChange = onToggleAutoPlayNext,
+                        testTag = "settings_auto_advance_switch"
+                    )
+                }
+            }
 
-                        HorizontalDivider(
-                            color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f),
-                            modifier = Modifier.padding(horizontal = 16.dp)
-                        )
+            // Section 4: Download Engine Settings
+            item(key = "engine_heading") {
+                TelegramSectionHeader("DOWNLOAD ENGINE")
+            }
 
-                        SettingsSwitchRow(
-                            icon = Icons.Rounded.Sync,
-                            iconTint = PlusBlue,
-                            title = stringResource(R.string.auto_resume_title),
-                            subtitle = stringResource(R.string.auto_resume_subtitle),
-                            checked = downloadPreferences.autoResumeOnReconnect,
-                            checkedTrackColor = PlusBlue,
-                            onCheckedChange = onSetAutoResume,
-                            testTag = "settings_auto_resume_switch"
-                        )
+            item(key = "engine_group") {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .liquidGlassSurface(shape = RoundedCornerShape(22.dp))
+                ) {
+                    SettingsSwitchRow(
+                        icon = Icons.Rounded.Wifi,
+                        iconTint = secondary,
+                        title = stringResource(R.string.wifi_only_title),
+                        subtitle = stringResource(R.string.wifi_only_subtitle),
+                        checked = downloadPreferences.wifiOnly,
+                        checkedTrackColor = secondary,
+                        onCheckedChange = onSetWifiOnly,
+                        testTag = "settings_wifi_only_switch"
+                    )
 
-                        HorizontalDivider(
-                            color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f),
-                            modifier = Modifier.padding(horizontal = 16.dp)
-                        )
+                    SettingsDivider()
 
-                        // Parallel Download Limit
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 14.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                    SettingsSwitchRow(
+                        icon = Icons.Rounded.Sync,
+                        iconTint = primary,
+                        title = stringResource(R.string.auto_resume_title),
+                        subtitle = stringResource(R.string.auto_resume_subtitle),
+                        checked = downloadPreferences.autoResumeOnReconnect,
+                        checkedTrackColor = primary,
+                        onCheckedChange = onSetAutoResume,
+                        testTag = "settings_auto_resume_switch"
+                    )
+
+                    SettingsDivider()
+
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(38.dp)
-                                        .clip(RoundedCornerShape(10.dp))
-                                        .background(CyanAccent.copy(alpha = 0.16f)),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(Icons.Rounded.Bolt, contentDescription = null, tint = CyanAccent)
-                                }
-                                Column {
-                                    Text(
-                                        text = stringResource(R.string.parallel_limit_title),
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                    Text(
-                                        text = "Each file also uses up to 4 parallel HTTP chunks",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                            }
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                listOf(1, 2, 3).forEach { count ->
-                                    val selected = downloadPreferences.maxParallelDownloads == count
-                                    FilterChip(
-                                        selected = selected,
-                                        onClick = { onSetMaxParallel(count) },
-                                        label = {
-                                            Text(
-                                                text = if (count == 1) "1 Song" else "$count Songs",
-                                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
-                                            )
-                                        },
-                                        colors = FilterChipDefaults.filterChipColors(
-                                            selectedContainerColor = PlusBlue.copy(alpha = 0.16f),
-                                            selectedLabelColor = PlusBlue
-                                        ),
-                                        modifier = Modifier
-                                            .height(48.dp)
-                                            .testTag("settings_parallel_$count")
-                                    )
-                                }
-                            }
-                        }
-
-                        HorizontalDivider(
-                            color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f),
-                            modifier = Modifier.padding(horizontal = 16.dp)
-                        )
-
-                        // Optional Custom Instagram Extractor API Endpoint
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 14.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(38.dp)
-                                        .clip(RoundedCornerShape(10.dp))
-                                        .background(RoseAccent.copy(alpha = 0.14f)),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(Icons.Rounded.Link, contentDescription = null, tint = RoseAccent)
-                                }
-                                Column {
-                                    Text(
-                                        text = stringResource(R.string.extractor_api_title),
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                    Text(
-                                        text = stringResource(R.string.extractor_api_hint),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                            }
-                            OutlinedTextField(
-                                value = extractorInput,
-                                onValueChange = { extractorInput = it },
-                                placeholder = { Text("https://your-extractor.example/api") },
-                                singleLine = true,
-                                shape = RoundedCornerShape(14.dp),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .testTag("settings_extractor_api_input")
+                            TelegramSquircleIcon(
+                                icon = Icons.Rounded.Bolt,
+                                tint = secondary
                             )
-                            Button(
-                                onClick = { onSaveExtractorApiUrl(extractorInput) },
-                                shape = RoundedCornerShape(12.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = PlusBlue),
-                                modifier = Modifier
-                                    .height(48.dp)
-                                    .testTag("settings_save_extractor_button")
-                            ) {
-                                Icon(Icons.Rounded.Save, contentDescription = null, modifier = Modifier.size(18.dp))
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text("Save Extractor Endpoint", fontWeight = FontWeight.Bold)
+                            Column {
+                                Text(
+                                    text = stringResource(R.string.parallel_limit_title),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    text = "Up to 4 parallel HTTP chunks per file",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
                             }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf(1, 2, 3).forEach { count ->
+                                val selected = downloadPreferences.maxParallelDownloads == count
+                                FilterChip(
+                                    selected = selected,
+                                    onClick = { onSetMaxParallel(count) },
+                                    label = {
+                                        Text(
+                                            text = if (count == 1) "1 Song" else "$count Songs",
+                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                                        )
+                                    },
+                                    colors = FilterChipDefaults.filterChipColors(
+                                        selectedContainerColor = primary.copy(alpha = 0.18f),
+                                        selectedLabelColor = primary
+                                    ),
+                                    modifier = Modifier
+                                        .height(48.dp)
+                                        .testTag("settings_parallel_$count")
+                                )
+                            }
+                        }
+                    }
+
+                    SettingsDivider()
+
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            TelegramSquircleIcon(
+                                icon = Icons.Rounded.Link,
+                                tint = extra.dangerColor
+                            )
+                            Column {
+                                Text(
+                                    text = stringResource(R.string.extractor_api_title),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    text = stringResource(R.string.extractor_api_hint),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                        OutlinedTextField(
+                            value = extractorInput,
+                            onValueChange = { extractorInput = it },
+                            placeholder = { Text("https://your-extractor.example/api") },
+                            singleLine = true,
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("settings_extractor_api_input")
+                        )
+                        Button(
+                            onClick = { onSaveExtractorApiUrl(extractorInput) },
+                            shape = RoundedCornerShape(14.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = primary),
+                            modifier = Modifier
+                                .height(48.dp)
+                                .testTag("settings_save_extractor_button")
+                        ) {
+                            Icon(Icons.Rounded.Save, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Save Extractor Endpoint", fontWeight = FontWeight.Bold)
                         }
                     }
                 }
             }
 
-            // Total Song Plays & Statistics
+            // Section 5: Listening Statistics
             item(key = "stats_heading") {
-                Text(
-                    text = stringResource(R.string.stats_section),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
-                )
+                TelegramSectionHeader("LISTENING STATISTICS")
             }
 
             item(key = "stats_row") {
@@ -410,10 +438,10 @@ fun SettingsScreen(
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     SettingsStatCard(
-                        title = "Total Song Plays",
+                        title = "Total Plays",
                         value = totalPlayCount.toString(),
                         icon = Icons.Rounded.Equalizer,
-                        accent = PlusBlue,
+                        accent = primary,
                         modifier = Modifier
                             .weight(1f)
                             .testTag("settings_total_plays_card")
@@ -422,7 +450,7 @@ fun SettingsScreen(
                         title = "Library Songs",
                         value = tracks.size.toString(),
                         icon = Icons.Rounded.LibraryMusic,
-                        accent = CyanAccent,
+                        accent = secondary,
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -430,41 +458,35 @@ fun SettingsScreen(
 
             if (topTrack != null) {
                 item(key = "top_track_card") {
-                    Card(
-                        shape = RoundedCornerShape(18.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                        border = BorderStroke(1.dp, AmberAccent.copy(alpha = 0.4f))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .liquidGlassSurface(
+                                shape = RoundedCornerShape(20.dp),
+                                accentBorder = extra.warningColor.copy(alpha = 0.4f)
+                            )
+                            .padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(14.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(42.dp)
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(AmberAccent.copy(alpha = 0.16f)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(Icons.Rounded.Star, contentDescription = null, tint = AmberAccent)
-                            }
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "Most Played Song",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                Text(
-                                    text = "${topTrack.title} (${topTrack.playCount} plays)",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
+                        TelegramSquircleIcon(
+                            icon = Icons.Rounded.Star,
+                            tint = extra.warningColor,
+                            size = 42.dp
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Most Played Song",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Text(
+                                text = "${topTrack.title} (${topTrack.playCount} plays)",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
                     }
                 }
@@ -474,8 +496,8 @@ fun SettingsScreen(
                 OutlinedButton(
                     onClick = onResetPlayCounts,
                     shape = RoundedCornerShape(16.dp),
-                    border = BorderStroke(1.dp, RoseAccent.copy(alpha = 0.5f)),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = RoseAccent),
+                    border = BorderStroke(1.dp, extra.dangerColor.copy(alpha = 0.5f)),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = extra.dangerColor),
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(48.dp)
@@ -487,7 +509,11 @@ fun SettingsScreen(
                 }
             }
 
-            // In-App GitHub Releases Update Menu
+            // Section 6: Updates & Info
+            item(key = "updates_heading") {
+                TelegramSectionHeader("UPDATES & ABOUT")
+            }
+
             item(key = "app_updates_card") {
                 AppUpdatesCard(
                     currentVersion = BuildConfig.VERSION_NAME,
@@ -498,46 +524,58 @@ fun SettingsScreen(
                 )
             }
 
-            // Update Info Card
             item(key = "update_info_card") {
-                Card(
-                    shape = RoundedCornerShape(20.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-                    border = BorderStroke(1.dp, PlusBlue.copy(alpha = 0.25f))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .liquidGlassSurface(
+                            shape = RoundedCornerShape(22.dp),
+                            accentBorder = primary.copy(alpha = 0.3f)
+                        )
+                        .padding(16.dp),
+                    verticalAlignment = Alignment.Top,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(16.dp),
-                        verticalAlignment = Alignment.Top,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(40.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(PlusBlue.copy(alpha = 0.15f)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(Icons.Rounded.AutoAwesome, contentDescription = null, tint = PlusBlue)
-                        }
-                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(
-                                text = "Update v${BuildConfig.VERSION_NAME}",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.ExtraBold
-                            )
-                            Text(
-                                text = "• Brand-new package ID for clean installation without conflicts\n• Classic v4.8 2-tab layout (Sound & Settings) restored\n• Standalone Downloads menu moved cleanly inside Settings\n• Instagram links & 4x parallel resumable background downloads\n• Fresh v5.0 glowing vinyl icon & 120 Hz smooth rendering",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
+                    TelegramSquircleIcon(
+                        icon = Icons.Rounded.AutoAwesome,
+                        tint = primary,
+                        size = 40.dp
+                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            text = "What's New in v${BuildConfig.VERSION_NAME}",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                        Text(
+                            text = "• Animated typewriter splash screen with real synthesized typing & entry chime sounds\n• Telegram-style floating Liquid Glass navigation pill & grouped Settings\n• Theme Studio with 8 animated themes: Halloween, Winter Snow, Christmas & more\n• Toggle Liquid Glass Mode ON/OFF anytime\n• Numbered tracks list (01, 02, 03...) with smooth spring player transitions\n• Import .txt files of links + Dynamic-Island top download notification banner",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                 }
             }
         }
     }
+}
+
+@Composable
+private fun TelegramSectionHeader(title: String) {
+    Text(
+        text = title,
+        style = MaterialTheme.typography.labelMedium,
+        fontWeight = FontWeight.ExtraBold,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(start = 10.dp, top = 4.dp)
+    )
+}
+
+@Composable
+private fun SettingsDivider() {
+    HorizontalDivider(
+        color = MaterialTheme.colorScheme.outline.copy(alpha = 0.28f),
+        modifier = Modifier.padding(start = 66.dp, end = 16.dp)
+    )
 }
 
 @Composable
@@ -565,19 +603,12 @@ private fun SettingsNavRow(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             modifier = Modifier.weight(1f)
         ) {
-            Box(
-                modifier = Modifier
-                    .size(42.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(iconTint.copy(alpha = 0.16f)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = iconTint
-                )
-            }
+            TelegramSquircleIcon(
+                icon = icon,
+                tint = iconTint,
+                size = 38.dp,
+                iconSize = 21.dp
+            )
             Column {
                 Text(
                     text = title,
@@ -586,7 +617,7 @@ private fun SettingsNavRow(
                 )
                 Text(
                     text = subtitle,
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -604,8 +635,8 @@ private fun SettingsNavRow(
                 ) {
                     Text(
                         text = badgeText,
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.Bold,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.ExtraBold,
                         color = badgeColor,
                         modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
                     )
@@ -644,19 +675,12 @@ private fun SettingsSwitchRow(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             modifier = Modifier.weight(1f)
         ) {
-            Box(
-                modifier = Modifier
-                    .size(42.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(iconTint.copy(alpha = 0.16f)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = iconTint
-                )
-            }
+            TelegramSquircleIcon(
+                icon = icon,
+                tint = iconTint,
+                size = 38.dp,
+                iconSize = 21.dp
+            )
             Column {
                 Text(
                     text = title,
@@ -665,7 +689,7 @@ private fun SettingsSwitchRow(
                 )
                 Text(
                     text = subtitle,
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
@@ -690,40 +714,29 @@ private fun SettingsStatCard(
     accent: Color,
     modifier: Modifier = Modifier
 ) {
-    Card(
-        shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)),
+    Row(
         modifier = modifier
+            .liquidGlassSurface(shape = RoundedCornerShape(20.dp))
+            .padding(14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(40.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(accent.copy(alpha = 0.15f)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(icon, contentDescription = null, tint = accent)
-            }
-            Column {
-                Text(
-                    text = value,
-                    style = MaterialTheme.typography.headlineSmall.copy(fontFeatureSettings = "tnum"),
-                    fontWeight = FontWeight.ExtraBold
-                )
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
+        TelegramSquircleIcon(
+            icon = icon,
+            tint = accent,
+            size = 40.dp
+        )
+        Column {
+            Text(
+                text = value,
+                style = MaterialTheme.typography.headlineSmall.copy(fontFeatureSettings = "tnum"),
+                fontWeight = FontWeight.ExtraBold
+            )
+            Text(
+                text = title,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
     }
 }

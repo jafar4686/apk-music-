@@ -8,6 +8,8 @@ import android.provider.OpenableColumns
 import com.example.R
 import com.example.audio.AudioEngine
 import com.example.model.Track
+import com.example.ui.theme.AppThemeCatalog
+import com.example.ui.theme.AppThemeId
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -23,6 +25,17 @@ class MusicRepository(context: Context) {
 
     private val _isDarkMode = MutableStateFlow(prefs.getBoolean(KEY_DARK_MODE, false))
     val isDarkMode: StateFlow<Boolean> = _isDarkMode.asStateFlow()
+
+    private val _appThemeId = MutableStateFlow(
+        AppThemeId.fromKey(
+            prefs.getString(KEY_APP_THEME_ID, null),
+            fallbackDark = prefs.getBoolean(KEY_DARK_MODE, false)
+        )
+    )
+    val appThemeId: StateFlow<AppThemeId> = _appThemeId.asStateFlow()
+
+    private val _liquidGlassEnabled = MutableStateFlow(prefs.getBoolean(KEY_LIQUID_GLASS, true))
+    val liquidGlassEnabled: StateFlow<Boolean> = _liquidGlassEnabled.asStateFlow()
 
     private val _favoriteTrackIds = MutableStateFlow(loadFavorites())
     val favoriteTrackIds: StateFlow<Set<String>> = _favoriteTrackIds.asStateFlow()
@@ -282,12 +295,27 @@ class MusicRepository(context: Context) {
     }
 
     fun setDarkMode(enabled: Boolean) {
-        _isDarkMode.value = enabled
-        prefs.edit().putBoolean(KEY_DARK_MODE, enabled).apply()
+        val nextTheme = if (enabled) AppThemeId.OBSIDIAN_DARK else AppThemeId.PURE_WHITE
+        setAppTheme(nextTheme)
     }
 
     fun toggleDarkMode() {
         setDarkMode(!_isDarkMode.value)
+    }
+
+    fun setAppTheme(themeId: AppThemeId) {
+        val spec = AppThemeCatalog.specFor(themeId)
+        _appThemeId.value = themeId
+        _isDarkMode.value = spec.isDark
+        prefs.edit()
+            .putString(KEY_APP_THEME_ID, themeId.storageKey)
+            .putBoolean(KEY_DARK_MODE, spec.isDark)
+            .apply()
+    }
+
+    fun setLiquidGlassEnabled(enabled: Boolean) {
+        _liquidGlassEnabled.value = enabled
+        prefs.edit().putBoolean(KEY_LIQUID_GLASS, enabled).apply()
     }
 
     fun toggleFavorite(trackId: String) {
@@ -388,6 +416,8 @@ class MusicRepository(context: Context) {
     companion object {
         private const val PREFS_NAME = "asd_music_prefs"
         private const val KEY_DARK_MODE = "is_dark_mode"
+        private const val KEY_APP_THEME_ID = "app_theme_id"
+        private const val KEY_LIQUID_GLASS = "liquid_glass_enabled"
         private const val KEY_FAVORITES = "favorite_track_ids"
         private const val KEY_TOTAL_PLAY_COUNT = "total_play_count"
         private const val KEY_TRACK_PLAY_COUNTS = "track_play_counts_json"

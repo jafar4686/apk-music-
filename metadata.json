@@ -1,6 +1,6 @@
 {
   "name": "ASD MUSIC",
-  "description": "ASD MUSIC v5.0.0 is a 120 FPS music player with pure white and dark themes, standalone Instagram & parallel resumable downloads inside Settings, and play counters.",
+  "description": "ASD MUSIC v5.1.0 is a 120 Hz Liquid Glass music player with animated typewriter splash & sound effects, Theme Studio (Halloween, Winter Snow, Christmas & more), Telegram-style nav & settings, .txt batch link imports, top download banner, and offline resumable downloads.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

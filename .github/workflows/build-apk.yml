@@ -111,10 +111,12 @@ jobs:
         files: ASD-MUSIC-v${{ steps.version.outputs.version }}.apk
         body: |
           ### ASD MUSIC v${{ steps.version.outputs.version }}
-          - Brand-new package ID (`com.aistudio.asdmusic.v5rmxp`) so it installs cleanly without package conflicts
-          - Restored the classic v4.8 2-tab bottom navigation (`Sound` | `Settings`)
-          - Moved **Downloads** into Settings as a standalone screen with live badge & back navigation
-          - Fresh glowing vinyl v5.0 app icon while keeping the classic in-app look
-          - Instagram link downloads, parallel 4x chunked resumable background downloader, in-app update checker & 120 Hz mode
-          - Firebase removed for fast, zero-secret GitHub Actions APK builds
+          - Animated typewriter splash screen with synthesized typing & entry chime sound effects
+          - Telegram-style floating **Liquid Glass** bottom pill navigation & grouped Settings
+          - **Theme Studio** with 8 animated themes: Pure White, Obsidian Dark, Halloween, Winter Snow, Christmas, Midnight Blue, Royal Purple & Sunset Amber
+          - Toggle **Liquid Glass Mode** ON/OFF anytime inside Settings or Theme Studio
+          - Numbered songs list (`01`, `02`, `03`...) with smooth spring transitions & full-screen player
+          - Import `.txt` files containing song links (one per line) directly into the offline resumable download queue
+          - Floating **Dynamic-Island-style** top download notification banner (tap to open Downloads)
+          - Zero-secret GitHub Actions build (no Firebase required)
         generate_release_notes: true

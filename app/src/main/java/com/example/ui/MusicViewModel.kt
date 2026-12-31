@@ -2,34 +2,44 @@ package com.example.ui
 
 import android.app.Application
 import android.net.Uri
+import android.provider.OpenableColumns
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.AppContainer
+import com.example.BuildConfig
 import com.example.model.DownloadPreferences
+import com.example.model.DownloadStatus
 import com.example.model.DownloadSummary
 import com.example.model.DownloadTask
 import com.example.model.PlaybackPositionState
 import com.example.model.PlaybackState
 import com.example.model.SoundSettings
+import com.example.model.TopDownloadBannerState
 import com.example.model.Track
 import com.example.service.PlaybackControllerBridge
 import com.example.service.PlaybackManager
-import com.example.BuildConfig
+import com.example.ui.theme.AppThemeId
 import com.example.update.AppUpdateChecker
 import com.example.update.AppUpdateUiState
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 enum class AppScreen {
     SONGS,
     DOWNLOADS,
+    THEMES,
     SETTINGS
 }
 
 class MusicViewModel(application: Application) : AndroidViewModel(application) {
 
+    private val appContext = application.applicationContext
     private val container = AppContainer.get(application)
     private val repository = container.musicRepository
     private val orchestrator = container.downloadOrchestrator
@@ -46,6 +56,8 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
     )
 
     val isDarkMode: StateFlow<Boolean> = repository.isDarkMode
+    val appThemeId: StateFlow<AppThemeId> = repository.appThemeId
+    val liquidGlassEnabled: StateFlow<Boolean> = repository.liquidGlassEnabled
     val tracks: StateFlow<List<Track>> = repository.tracks
     val favoriteTrackIds: StateFlow<Set<String>> = repository.favoriteTrackIds
     val totalPlayCount: StateFlow<Int> = repository.totalPlayCount
@@ -73,6 +85,14 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
     private val _snackMessage = MutableStateFlow<String?>(null)
     val snackMessage: StateFlow<String?> = _snackMessage.asStateFlow()
 
+    private val _topBanner = MutableStateFlow<TopDownloadBannerState?>(null)
+    val topBanner: StateFlow<TopDownloadBannerState?> = _topBanner.asStateFlow()
+
+    private var bannerAutoDismissJob: Job? = null
+    private var previousCompletedCount: Int = -1
+    private var previousActiveCount: Int = 0
+    private var bannerCounter: Long = 0L
+
     init {
         playbackManager.setPlaybackSpeed(repository.playbackSpeed.value)
         playbackManager.setAutoPlayNext(repository.autoPlayNext.value)
@@ -99,6 +119,110 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
                 }
             }
         }
+
+        // Drive floating top download banner from live queue updates
+        viewModelScope.launch {
+            orchestrator.tasks.collect { tasks ->
+                val summary = orchestrator.summary.value
+                val completedNow = tasks.count { it.status == DownloadStatus.COMPLETED }
+                val activeNow = summary.activeCount
+
+                if (previousCompletedCount == -1) {
+                    previousCompletedCount = completedNow
+                    previousActiveCount = activeNow
+                    return@collect
+                }
+
+                // A task just completed
+                if (completedNow > previousCompletedCount) {
+                    val latestDone = tasks
+                        .filter { it.status == DownloadStatus.COMPLETED }
+                        .maxByOrNull { it.updatedAtMs }
+                    showTopBanner(
+                        title = "Download Complete",
+                        subtitle = latestDone?.title?.let { "$it • Tap to view list" }
+                            ?: "Tap to open Downloads",
+                        progressFraction = 1f,
+                        isCompleted = true,
+                        badgeCount = summary.badgeCount,
+                        autoDismissMs = 5500L
+                    )
+                } else if (activeNow > 0 && _currentScreen.value != AppScreen.DOWNLOADS &&
+                    (_topBanner.value != null && !_topBanner.value!!.isCompleted && !_topBanner.value!!.isError)
+                ) {
+                    // Keep visible banner smoothly synced with live progress
+                    val activeTasks = tasks.filter {
+                        it.status == DownloadStatus.DOWNLOADING || it.status == DownloadStatus.RESOLVING
+                    }
+                    val avgProgress = if (activeTasks.isNotEmpty()) {
+                        activeTasks.map { it.progressFraction }.average().toFloat().coerceIn(0f, 1f)
+                    } else null
+                    val leadTitle = activeTasks.firstOrNull()?.title ?: "Downloading Queue"
+                    _topBanner.value = _topBanner.value?.copy(
+                        title = if (activeTasks.size > 1) {
+                            "Downloading ${activeTasks.size} songs..."
+                        } else {
+                            "Downloading: $leadTitle"
+                        },
+                        subtitle = "Tap to open Downloads & manage queue",
+                        progressFraction = avgProgress,
+                        badgeCount = summary.badgeCount
+                    )
+                } else if (activeNow == 0 && previousActiveCount > 0 && summary.waitingCount > 0 &&
+                    _currentScreen.value != AppScreen.DOWNLOADS
+                ) {
+                    showTopBanner(
+                        title = "Paused — Offline Mode",
+                        subtitle = "${summary.waitingCount} saved • Auto-resumes when online",
+                        progressFraction = null,
+                        isCompleted = false,
+                        badgeCount = summary.waitingCount,
+                        autoDismissMs = 6000L
+                    )
+                }
+
+                previousCompletedCount = completedNow
+                previousActiveCount = activeNow
+            }
+        }
+    }
+
+    private fun showTopBanner(
+        title: String,
+        subtitle: String,
+        progressFraction: Float? = null,
+        isCompleted: Boolean = false,
+        isError: Boolean = false,
+        badgeCount: Int = 0,
+        autoDismissMs: Long = 5200L
+    ) {
+        bannerCounter++
+        _topBanner.value = TopDownloadBannerState(
+            id = bannerCounter,
+            title = title,
+            subtitle = subtitle,
+            progressFraction = progressFraction,
+            isCompleted = isCompleted,
+            isError = isError,
+            badgeCount = badgeCount
+        )
+        bannerAutoDismissJob?.cancel()
+        if (autoDismissMs > 0L) {
+            bannerAutoDismissJob = viewModelScope.launch {
+                delay(autoDismissMs)
+                _topBanner.value = null
+            }
+        }
+    }
+
+    fun dismissTopBanner() {
+        bannerAutoDismissJob?.cancel()
+        _topBanner.value = null
+    }
+
+    fun openDownloadsFromBanner() {
+        dismissTopBanner()
+        _currentScreen.value = AppScreen.DOWNLOADS
     }
 
     fun scanDeviceAudio() {
@@ -111,11 +235,22 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun navigateTo(screen: AppScreen) {
+        if (screen == AppScreen.DOWNLOADS) {
+            dismissTopBanner()
+        }
         _currentScreen.value = screen
     }
 
     fun setDarkMode(enabled: Boolean) {
         repository.setDarkMode(enabled)
+    }
+
+    fun setAppTheme(themeId: AppThemeId) {
+        repository.setAppTheme(themeId)
+    }
+
+    fun setLiquidGlassEnabled(enabled: Boolean) {
+        repository.setLiquidGlassEnabled(enabled)
     }
 
     fun setAutoPlayNext(enabled: Boolean) {
@@ -222,14 +357,98 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
             if (created != null) queued++
         }
         if (queued > 0) {
-            _currentScreen.value = AppScreen.DOWNLOADS
-            _snackMessage.value = if (queued == 1) {
-                "Added to background download queue"
-            } else {
-                "Queued $queued parallel downloads"
-            }
+            showTopBanner(
+                title = if (queued == 1) "Added 1 song to downloads" else "Added $queued songs to downloads",
+                subtitle = "Offline resumable • Tap to open queue",
+                progressFraction = 0.05f,
+                badgeCount = orchestrator.summary.value.badgeCount.coerceAtLeast(queued),
+                autoDismissMs = 7000L
+            )
         } else {
             _snackMessage.value = "No valid http:// or https:// links found"
+        }
+    }
+
+    /**
+     * Reads a user-selected .txt file containing song links (one per line or inside text),
+     * extracts every valid http/https URL, enqueues them all in parallel, and pops down
+     * the floating top download notification banner.
+     */
+    fun importTxtLinks(uri: Uri) {
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                val fileName = resolveDisplayName(uri) ?: "links.txt"
+                val content = try {
+                    appContext.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                        .orEmpty()
+                } catch (_: Exception) {
+                    return@withContext Triple(fileName, emptyList<String>(), true)
+                }
+                val urlRegex = Regex("""https?://[^\s"'<>]+""")
+                val links = urlRegex.findAll(content)
+                    .map { it.value.trimEnd('.', ',', ';', ')', ']') }
+                    .distinct()
+                    .toList()
+                Triple(fileName, links, false)
+            }
+
+            val (fileName, links, failedRead) = result
+            if (failedRead) {
+                showTopBanner(
+                    title = "Couldn't read file",
+                    subtitle = fileName,
+                    isError = true,
+                    autoDismissMs = 4500L
+                )
+                return@launch
+            }
+            if (links.isEmpty()) {
+                showTopBanner(
+                    title = "No links found in TXT",
+                    subtitle = "$fileName had no http:// or https:// URLs",
+                    isError = true,
+                    autoDismissMs = 4500L
+                )
+                return@launch
+            }
+
+            var queued = 0
+            links.forEach { link ->
+                if (orchestrator.enqueueLink(rawUrl = link, title = "", artist = "") != null) {
+                    queued++
+                }
+            }
+
+            if (queued > 0) {
+                showTopBanner(
+                    title = "Queued $queued links from TXT",
+                    subtitle = "$fileName • Tap to open Downloads",
+                    progressFraction = 0.04f,
+                    badgeCount = orchestrator.summary.value.badgeCount.coerceAtLeast(queued),
+                    autoDismissMs = 8000L
+                )
+            } else {
+                _snackMessage.value = "Could not queue links from $fileName"
+            }
+        }
+    }
+
+    private fun resolveDisplayName(uri: Uri): String? {
+        return try {
+            appContext.contentResolver.query(
+                uri,
+                arrayOf(OpenableColumns.DISPLAY_NAME),
+                null,
+                null,
+                null
+            )?.use { cursor ->
+                if (cursor.moveToFirst()) {
+                    val idx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                    if (idx >= 0) cursor.getString(idx) else null
+                } else null
+            }
+        } catch (_: Exception) {
+            null
         }
     }
 

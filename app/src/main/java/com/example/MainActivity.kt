@@ -13,44 +13,36 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.MusicNote
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material3.Badge
-import androidx.compose.material3.BadgedBox
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -61,12 +53,15 @@ import com.example.ui.MusicViewModel
 import com.example.ui.components.AddSongDialog
 import com.example.ui.components.FullPlayerModal
 import com.example.ui.components.MiniPlayerBar
+import com.example.ui.components.TelegramFloatingNavBar
+import com.example.ui.components.ThemeAtmosphereBackdrop
+import com.example.ui.components.TopDownloadBanner
 import com.example.ui.screens.DownloadsScreen
 import com.example.ui.screens.SettingsScreen
 import com.example.ui.screens.SongsScreen
 import com.example.ui.screens.SplashScreen
+import com.example.ui.screens.ThemesScreen
 import com.example.ui.theme.MyApplicationTheme
-import com.example.ui.theme.PlusBlue
 import kotlinx.coroutines.flow.MutableStateFlow
 
 class MainActivity : ComponentActivity() {
@@ -82,7 +77,8 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             val viewModel: MusicViewModel = viewModel()
-            val isDarkMode by viewModel.isDarkMode.collectAsStateWithLifecycle()
+            val appThemeId by viewModel.appThemeId.collectAsStateWithLifecycle()
+            val liquidGlassEnabled by viewModel.liquidGlassEnabled.collectAsStateWithLifecycle()
             val sharedText by pendingSharedText.collectAsStateWithLifecycle()
             val openDownloads by pendingOpenDownloadsTab.collectAsStateWithLifecycle()
 
@@ -100,71 +96,84 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
-            MyApplicationTheme(darkTheme = isDarkMode) {
-                val context = LocalContext.current
+            MyApplicationTheme(
+                themeId = appThemeId,
+                liquidGlassEnabled = liquidGlassEnabled
+            ) {
+                ThemeAtmosphereBackdrop {
+                    val context = LocalContext.current
 
-                var isSplashActive by remember { mutableStateOf(sharedText == null && !openDownloads) }
-                var hasPermissions by remember {
-                    val audioPerm = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                        ContextCompat.checkSelfPermission(context, Manifest.permission.READ_MEDIA_AUDIO) == PackageManager.PERMISSION_GRANTED
-                    } else {
-                        ContextCompat.checkSelfPermission(context, Manifest.permission.READ_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED
-                    }
-                    mutableStateOf(audioPerm)
-                }
-
-                val permissionLauncher = rememberLauncherForActivityResult(
-                    contract = ActivityResultContracts.RequestMultiplePermissions(),
-                    onResult = { permissions ->
-                        val readGranted = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                            permissions[Manifest.permission.READ_MEDIA_AUDIO] == true
+                    var isSplashActive by remember { mutableStateOf(sharedText == null && !openDownloads) }
+                    var hasPermissions by remember {
+                        val audioPerm = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                            ContextCompat.checkSelfPermission(context, Manifest.permission.READ_MEDIA_AUDIO) == PackageManager.PERMISSION_GRANTED
                         } else {
-                            permissions[Manifest.permission.READ_EXTERNAL_STORAGE] == true
+                            ContextCompat.checkSelfPermission(context, Manifest.permission.READ_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED
                         }
-                        if (readGranted) {
+                        mutableStateOf(audioPerm)
+                    }
+
+                    val permissionLauncher = rememberLauncherForActivityResult(
+                        contract = ActivityResultContracts.RequestMultiplePermissions(),
+                        onResult = { permissions ->
+                            val readGranted = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                permissions[Manifest.permission.READ_MEDIA_AUDIO] == true
+                            } else {
+                                permissions[Manifest.permission.READ_EXTERNAL_STORAGE] == true
+                            }
+                            if (readGranted) {
+                                hasPermissions = true
+                                viewModel.scanDeviceAudio()
+                            }
+                        }
+                    )
+
+                    fun requestRequiredPermissions() {
+                        val permissionsToRequest = mutableListOf<String>()
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                            if (ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                                permissionsToRequest.add(Manifest.permission.POST_NOTIFICATIONS)
+                            }
+                            if (ContextCompat.checkSelfPermission(context, Manifest.permission.READ_MEDIA_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                                permissionsToRequest.add(Manifest.permission.READ_MEDIA_AUDIO)
+                            }
+                        } else {
+                            if (ContextCompat.checkSelfPermission(context, Manifest.permission.READ_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
+                                permissionsToRequest.add(Manifest.permission.READ_EXTERNAL_STORAGE)
+                            }
+                        }
+
+                        if (permissionsToRequest.isNotEmpty()) {
+                            permissionLauncher.launch(permissionsToRequest.toTypedArray())
+                        } else {
                             hasPermissions = true
                             viewModel.scanDeviceAudio()
                         }
                     }
-                )
 
-                fun requestRequiredPermissions() {
-                    val permissionsToRequest = mutableListOf<String>()
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                        if (ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-                            permissionsToRequest.add(Manifest.permission.POST_NOTIFICATIONS)
-                        }
-                        if (ContextCompat.checkSelfPermission(context, Manifest.permission.READ_MEDIA_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-                            permissionsToRequest.add(Manifest.permission.READ_MEDIA_AUDIO)
-                        }
-                    } else {
-                        if (ContextCompat.checkSelfPermission(context, Manifest.permission.READ_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
-                            permissionsToRequest.add(Manifest.permission.READ_EXTERNAL_STORAGE)
+                    AnimatedContent(
+                        targetState = isSplashActive,
+                        transitionSpec = {
+                            fadeIn(tween(320, easing = FastOutSlowInEasing)) togetherWith
+                                fadeOut(tween(260, easing = FastOutLinearInEasing))
+                        },
+                        label = "splashToApp"
+                    ) { showingSplash ->
+                        if (showingSplash) {
+                            SplashScreen(
+                                onFinished = {
+                                    isSplashActive = false
+                                    requestRequiredPermissions()
+                                }
+                            )
+                        } else {
+                            MainScreenContent(
+                                viewModel = viewModel,
+                                hasPermissions = hasPermissions,
+                                onRequestPermissions = { requestRequiredPermissions() }
+                            )
                         }
                     }
-
-                    if (permissionsToRequest.isNotEmpty()) {
-                        permissionLauncher.launch(permissionsToRequest.toTypedArray())
-                    } else {
-                        hasPermissions = true
-                        viewModel.scanDeviceAudio()
-                    }
-                }
-
-                if (isSplashActive) {
-                    SplashScreen(
-                        onFinished = {
-                            isSplashActive = false
-                            requestRequiredPermissions()
-                        }
-                    )
-                } else {
-                    MainScreenContent(
-                        viewModel = viewModel,
-                        isDarkMode = isDarkMode,
-                        hasPermissions = hasPermissions,
-                        onRequestPermissions = { requestRequiredPermissions() }
-                    )
                 }
             }
         }
@@ -215,13 +224,21 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+private fun screenRank(screen: AppScreen): Int = when (screen) {
+    AppScreen.SONGS -> 0
+    AppScreen.SETTINGS -> 1
+    AppScreen.THEMES -> 2
+    AppScreen.DOWNLOADS -> 2
+}
+
 @Composable
 fun MainScreenContent(
     viewModel: MusicViewModel,
-    isDarkMode: Boolean,
     hasPermissions: Boolean,
     onRequestPermissions: () -> Unit
 ) {
+    val appThemeId by viewModel.appThemeId.collectAsStateWithLifecycle()
+    val liquidGlassEnabled by viewModel.liquidGlassEnabled.collectAsStateWithLifecycle()
     val playbackState by viewModel.playbackState.collectAsStateWithLifecycle()
     val soundSettings by viewModel.soundSettings.collectAsStateWithLifecycle()
     val currentScreen by viewModel.currentScreen.collectAsStateWithLifecycle()
@@ -236,6 +253,7 @@ fun MainScreenContent(
     val showAddSongDialog by viewModel.showAddSongDialog.collectAsStateWithLifecycle()
     val sharedUrlDraft by viewModel.sharedUrlDraft.collectAsStateWithLifecycle()
     val snackMessage by viewModel.snackMessage.collectAsStateWithLifecycle()
+    val topBanner by viewModel.topBanner.collectAsStateWithLifecycle()
 
     val snackbarHostState = remember { SnackbarHostState() }
 
@@ -249,102 +267,39 @@ fun MainScreenContent(
     BackHandler(enabled = playbackState.isFullPlayerVisible) {
         viewModel.setFullPlayerVisible(false)
     }
-    BackHandler(enabled = !playbackState.isFullPlayerVisible && currentScreen == AppScreen.DOWNLOADS) {
+    BackHandler(
+        enabled = !playbackState.isFullPlayerVisible &&
+            (currentScreen == AppScreen.DOWNLOADS || currentScreen == AppScreen.THEMES)
+    ) {
         viewModel.navigateTo(AppScreen.SETTINGS)
     }
     BackHandler(enabled = !playbackState.isFullPlayerVisible && currentScreen == AppScreen.SETTINGS) {
         viewModel.navigateTo(AppScreen.SONGS)
     }
 
-    Scaffold(
-        modifier = Modifier.fillMaxSize(),
-        containerColor = MaterialTheme.colorScheme.background,
-        contentWindowInsets = WindowInsets(0, 0, 0, 0),
-        snackbarHost = { SnackbarHost(snackbarHostState) },
-        bottomBar = {
-            if (!playbackState.isFullPlayerVisible) {
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    if (playbackState.currentTrack != null) {
-                        MiniPlayerBar(
-                            playbackState = playbackState,
-                            positionFlow = viewModel.positionState,
-                            playbackSpeed = soundSettings.playbackSpeed,
-                            onSetPlaybackSpeed = { viewModel.setPlaybackSpeed(it) },
-                            onTogglePlayPause = { viewModel.togglePlayPause() },
-                            onStop = { viewModel.stopPlayback() },
-                            onNext = { viewModel.next() },
-                            onClick = { viewModel.setFullPlayerVisible(true) }
-                        )
-                    }
-
-                    NavigationBar(
-                        containerColor = MaterialTheme.colorScheme.surface,
-                        tonalElevation = 6.dp
-                    ) {
-                        NavigationBarItem(
-                            selected = currentScreen == AppScreen.SONGS,
-                            onClick = { viewModel.navigateTo(AppScreen.SONGS) },
-                            icon = {
-                                Icon(
-                                    imageVector = Icons.Default.MusicNote,
-                                    contentDescription = "Sound"
-                                )
-                            },
-                            label = { Text(text = "Sound", fontWeight = FontWeight.Bold) },
-                            colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = PlusBlue,
-                                selectedTextColor = PlusBlue,
-                                indicatorColor = PlusBlue.copy(alpha = 0.14f),
-                                unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
-                            ),
-                            modifier = Modifier.testTag("nav_sound_button")
-                        )
-
-                        NavigationBarItem(
-                            selected = currentScreen == AppScreen.SETTINGS ||
-                                currentScreen == AppScreen.DOWNLOADS,
-                            onClick = { viewModel.navigateTo(AppScreen.SETTINGS) },
-                            icon = {
-                                BadgedBox(
-                                    badge = {
-                                        if (downloadSummary.badgeCount > 0) {
-                                            Badge(containerColor = PlusBlue) {
-                                                Text(
-                                                    text = downloadSummary.badgeCount.coerceAtMost(99).toString(),
-                                                    color = MaterialTheme.colorScheme.onPrimary
-                                                )
-                                            }
-                                        }
-                                    }
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.Settings,
-                                        contentDescription = "Settings"
-                                    )
-                                }
-                            },
-                            label = { Text(text = "Settings", fontWeight = FontWeight.Bold) },
-                            colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = PlusBlue,
-                                selectedTextColor = PlusBlue,
-                                indicatorColor = PlusBlue.copy(alpha = 0.14f),
-                                unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
-                            ),
-                            modifier = Modifier.testTag("nav_settings_button")
-                        )
-                    }
-                }
-            }
-        }
-    ) { innerPadding ->
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-        ) {
-            when (currentScreen) {
+    Box(modifier = Modifier.fillMaxSize()) {
+        // Silky directional AnimatedContent transitions across screens
+        AnimatedContent(
+            targetState = currentScreen,
+            transitionSpec = {
+                val forward = screenRank(targetState) >= screenRank(initialState)
+                val slideIn = slideInHorizontally(
+                    animationSpec = spring(
+                        dampingRatio = 0.84f,
+                        stiffness = Spring.StiffnessMediumLow
+                    ),
+                    initialOffsetX = { if (forward) it / 4 else -it / 4 }
+                ) + fadeIn(animationSpec = tween(220))
+                val slideOut = slideOutHorizontally(
+                    animationSpec = tween(190, easing = FastOutSlowInEasing),
+                    targetOffsetX = { if (forward) -it / 5 else it / 5 }
+                ) + fadeOut(animationSpec = tween(160))
+                slideIn togetherWith slideOut
+            },
+            modifier = Modifier.fillMaxSize(),
+            label = "mainScreenNav"
+        ) { screen ->
+            when (screen) {
                 AppScreen.SONGS -> {
                     SongsScreen(
                         tracks = tracks,
@@ -362,7 +317,8 @@ fun MainScreenContent(
                         onStop = { viewModel.stopPlayback() },
                         onToggleFavorite = { viewModel.toggleFavorite(it) },
                         onOpenAddSong = { viewModel.openAddSongDialog() },
-                        onPickAudioUri = { viewModel.addPickedAudio(it) }
+                        onPickAudioUri = { viewModel.addPickedAudio(it) },
+                        onImportTxtUri = { viewModel.importTxtLinks(it) }
                     )
                 }
 
@@ -371,6 +327,7 @@ fun MainScreenContent(
                         tasks = downloadTasks,
                         summary = downloadSummary,
                         onOpenAddLink = { viewModel.openAddSongDialog() },
+                        onImportTxtUri = { viewModel.importTxtLinks(it) },
                         onPauseTask = { viewModel.pauseDownload(it) },
                         onResumeTask = { viewModel.resumeDownload(it) },
                         onRetryTask = { viewModel.retryDownload(it) },
@@ -383,9 +340,19 @@ fun MainScreenContent(
                     )
                 }
 
+                AppScreen.THEMES -> {
+                    ThemesScreen(
+                        selectedThemeId = appThemeId,
+                        liquidGlassEnabled = liquidGlassEnabled,
+                        onSelectTheme = { viewModel.setAppTheme(it) },
+                        onToggleLiquidGlass = { viewModel.setLiquidGlassEnabled(it) },
+                        onBack = { viewModel.navigateTo(AppScreen.SETTINGS) }
+                    )
+                }
+
                 AppScreen.SETTINGS -> {
                     SettingsScreen(
-                        isDarkMode = isDarkMode,
+                        liquidGlassEnabled = liquidGlassEnabled,
                         autoPlayNext = soundSettings.autoPlayNext,
                         downloadPreferences = downloadPreferences,
                         downloadSummary = downloadSummary,
@@ -393,8 +360,10 @@ fun MainScreenContent(
                         updateState = updateState,
                         totalPlayCount = totalPlayCount,
                         tracks = tracks,
+                        onOpenThemes = { viewModel.navigateTo(AppScreen.THEMES) },
                         onOpenDownloads = { viewModel.navigateTo(AppScreen.DOWNLOADS) },
-                        onToggleDarkMode = { viewModel.setDarkMode(it) },
+                        onImportTxtUri = { viewModel.importTxtLinks(it) },
+                        onToggleLiquidGlass = { viewModel.setLiquidGlassEnabled(it) },
                         onToggleAutoPlayNext = { viewModel.setAutoPlayNext(it) },
                         onSetWifiOnly = { viewModel.setWifiOnlyDownloads(it) },
                         onSetAutoResume = { viewModel.setAutoResumeDownloads(it) },
@@ -406,39 +375,104 @@ fun MainScreenContent(
                     )
                 }
             }
+        }
 
-            AnimatedVisibility(
-                visible = playbackState.isFullPlayerVisible && playbackState.currentTrack != null,
-                enter = slideInVertically(
-                    initialOffsetY = { it },
-                    animationSpec = tween(170, easing = FastOutSlowInEasing)
-                ) + fadeIn(animationSpec = tween(170)),
-                exit = slideOutVertically(
-                    targetOffsetY = { it },
-                    animationSpec = tween(150, easing = FastOutLinearInEasing)
-                ) + fadeOut(animationSpec = tween(150))
-            ) {
-                val curTrack = playbackState.currentTrack
-                if (curTrack != null) {
-                    val isFav = favoriteTrackIds.contains(curTrack.id)
-                    FullPlayerModal(
-                        playbackState = playbackState,
-                        positionFlow = viewModel.positionState,
-                        playbackSpeed = soundSettings.playbackSpeed,
-                        totalPlayCount = totalPlayCount,
-                        onSetPlaybackSpeed = { viewModel.setPlaybackSpeed(it) },
-                        isFavorite = isFav,
-                        onTogglePlayPause = { viewModel.togglePlayPause() },
-                        onStop = { viewModel.stopPlayback() },
-                        onNext = { viewModel.next() },
-                        onPrevious = { viewModel.previous() },
-                        onSeek = { viewModel.seekTo(it) },
-                        onToggleShuffle = { viewModel.toggleShuffle() },
-                        onToggleRepeat = { viewModel.toggleRepeat() },
-                        onToggleFavorite = { viewModel.toggleFavorite(curTrack.id) },
-                        onClose = { viewModel.setFullPlayerVisible(false) }
-                    )
+        // Floating MiniPlayer + Telegram Floating Pill Navigation Bar
+        AnimatedVisibility(
+            visible = !playbackState.isFullPlayerVisible,
+            enter = slideInVertically(
+                initialOffsetY = { it / 2 },
+                animationSpec = spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessMediumLow)
+            ) + fadeIn(tween(180)),
+            exit = slideOutVertically(
+                targetOffsetY = { it / 2 },
+                animationSpec = tween(160)
+            ) + fadeOut(tween(140)),
+            modifier = Modifier.align(Alignment.BottomCenter)
+        ) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                AnimatedVisibility(
+                    visible = playbackState.currentTrack != null,
+                    enter = slideInVertically(
+                        initialOffsetY = { it / 2 },
+                        animationSpec = spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessMediumLow)
+                    ) + fadeIn(tween(180)),
+                    exit = slideOutVertically(targetOffsetY = { it / 2 }) + fadeOut(tween(140))
+                ) {
+                    if (playbackState.currentTrack != null) {
+                        MiniPlayerBar(
+                            playbackState = playbackState,
+                            positionFlow = viewModel.positionState,
+                            playbackSpeed = soundSettings.playbackSpeed,
+                            onSetPlaybackSpeed = { viewModel.setPlaybackSpeed(it) },
+                            onTogglePlayPause = { viewModel.togglePlayPause() },
+                            onStop = { viewModel.stopPlayback() },
+                            onNext = { viewModel.next() },
+                            onClick = { viewModel.setFullPlayerVisible(true) }
+                        )
+                    }
                 }
+
+                TelegramFloatingNavBar(
+                    isSoundSelected = currentScreen == AppScreen.SONGS,
+                    downloadBadgeCount = downloadSummary.badgeCount,
+                    onSelectSound = { viewModel.navigateTo(AppScreen.SONGS) },
+                    onSelectSettings = { viewModel.navigateTo(AppScreen.SETTINGS) }
+                )
+            }
+        }
+
+        // Snackbar positioned above floating nav pill
+        SnackbarHost(
+            hostState = snackbarHostState,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = if (playbackState.currentTrack != null) 168.dp else 94.dp)
+        )
+
+        // Floating Dynamic-Island-style Top Download Notification Banner
+        TopDownloadBanner(
+            banner = topBanner,
+            onOpenDownloads = { viewModel.openDownloadsFromBanner() },
+            onDismiss = { viewModel.dismissTopBanner() },
+            modifier = Modifier.align(Alignment.TopCenter)
+        )
+
+        // Smooth Full Player Modal Sheet
+        AnimatedVisibility(
+            visible = playbackState.isFullPlayerVisible && playbackState.currentTrack != null,
+            enter = slideInVertically(
+                initialOffsetY = { it },
+                animationSpec = spring(
+                    dampingRatio = 0.86f,
+                    stiffness = Spring.StiffnessMediumLow
+                )
+            ) + fadeIn(animationSpec = tween(200)),
+            exit = slideOutVertically(
+                targetOffsetY = { it },
+                animationSpec = tween(190, easing = FastOutLinearInEasing)
+            ) + fadeOut(animationSpec = tween(160))
+        ) {
+            val curTrack = playbackState.currentTrack
+            if (curTrack != null) {
+                val isFav = favoriteTrackIds.contains(curTrack.id)
+                FullPlayerModal(
+                    playbackState = playbackState,
+                    positionFlow = viewModel.positionState,
+                    playbackSpeed = soundSettings.playbackSpeed,
+                    totalPlayCount = totalPlayCount,
+                    onSetPlaybackSpeed = { viewModel.setPlaybackSpeed(it) },
+                    isFavorite = isFav,
+                    onTogglePlayPause = { viewModel.togglePlayPause() },
+                    onStop = { viewModel.stopPlayback() },
+                    onNext = { viewModel.next() },
+                    onPrevious = { viewModel.previous() },
+                    onSeek = { viewModel.seekTo(it) },
+                    onToggleShuffle = { viewModel.toggleShuffle() },
+                    onToggleRepeat = { viewModel.toggleRepeat() },
+                    onToggleFavorite = { viewModel.toggleFavorite(curTrack.id) },
+                    onClose = { viewModel.setFullPlayerVisible(false) }
+                )
             }
         }
     }

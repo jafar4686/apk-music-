@@ -3,6 +3,7 @@ package com.example.ui.components
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -63,9 +64,7 @@ import com.example.model.PlaybackPositionState
 import com.example.model.PlaybackState
 import com.example.model.RepeatMode
 import com.example.ui.formatDuration
-import com.example.ui.theme.CyanAccent
-import com.example.ui.theme.PlusBlue
-import com.example.ui.theme.RoseAccent
+import com.example.ui.theme.LocalAppThemeExtra
 import kotlinx.coroutines.flow.StateFlow
 
 @Composable
@@ -88,6 +87,9 @@ fun FullPlayerModal(
     modifier: Modifier = Modifier
 ) {
     val track = playbackState.currentTrack ?: return
+    val extra = LocalAppThemeExtra.current
+    val primary = MaterialTheme.colorScheme.primary
+    val secondary = MaterialTheme.colorScheme.secondary
 
     Box(
         modifier = modifier
@@ -95,9 +97,9 @@ fun FullPlayerModal(
             .background(
                 Brush.verticalGradient(
                     listOf(
-                        MaterialTheme.colorScheme.background,
-                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
-                        MaterialTheme.colorScheme.background
+                        extra.bgGradientTop,
+                        MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
+                        extra.bgGradientBottom
                     )
                 )
             )
@@ -135,7 +137,7 @@ fun FullPlayerModal(
                         text = "NOW PLAYING",
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.ExtraBold,
-                        color = PlusBlue
+                        color = primary
                     )
                     Text(
                         text = "Total Plays: $totalPlayCount",
@@ -151,7 +153,7 @@ fun FullPlayerModal(
                     Icon(
                         imageVector = if (isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
                         contentDescription = if (isFavorite) "Unfavorite" else "Favorite",
-                        tint = if (isFavorite) RoseAccent else MaterialTheme.colorScheme.onSurfaceVariant,
+                        tint = if (isFavorite) extra.dangerColor else MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(26.dp)
                     )
                 }
@@ -165,7 +167,7 @@ fun FullPlayerModal(
                 isPlaying = playbackState.isPlaying,
                 playbackSpeed = playbackSpeed,
                 modifier = Modifier
-                    .size(250.dp)
+                    .size(258.dp)
                     .padding(6.dp)
             )
 
@@ -193,8 +195,8 @@ fun FullPlayerModal(
 
             Surface(
                 shape = RoundedCornerShape(50),
-                color = PlusBlue.copy(alpha = 0.12f),
-                border = BorderStroke(1.dp, PlusBlue.copy(alpha = 0.3f))
+                color = primary.copy(alpha = 0.14f),
+                border = BorderStroke(1.dp, primary.copy(alpha = 0.34f))
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
@@ -204,138 +206,166 @@ fun FullPlayerModal(
                     Icon(
                         imageVector = Icons.Rounded.Equalizer,
                         contentDescription = null,
-                        tint = PlusBlue,
+                        tint = primary,
                         modifier = Modifier.size(16.dp)
                     )
                     Text(
                         text = "Played ${track.playCount} ${if (track.playCount == 1) "time" else "times"}",
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.Bold,
-                        color = PlusBlue
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            // Isolated Seekbar & Time Readout so only this section recomposes on ticks
-            FullPlayerSeekSection(
-                positionFlow = positionFlow,
-                onSeek = onSeek
-            )
-
-            Spacer(modifier = Modifier.height(14.dp))
-
-            // Primary Playback Controls
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                IconButton(
-                    onClick = onToggleShuffle,
-                    modifier = Modifier.testTag("full_player_shuffle")
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Shuffle,
-                        contentDescription = "Shuffle",
-                        tint = if (playbackState.shuffleEnabled) PlusBlue else MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-
-                IconButton(
-                    onClick = onPrevious,
-                    modifier = Modifier
-                        .size(52.dp)
-                        .testTag("full_player_prev")
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.SkipPrevious,
-                        contentDescription = "Previous",
-                        modifier = Modifier.size(34.dp)
-                    )
-                }
-
-                Box(
-                    modifier = Modifier
-                        .size(72.dp)
-                        .shadow(12.dp, CircleShape, ambientColor = PlusBlue.copy(alpha = 0.5f))
-                        .clip(CircleShape)
-                        .background(Brush.linearGradient(listOf(PlusBlue, CyanAccent)))
-                        .clickable(onClick = onTogglePlayPause)
-                        .testTag("full_player_play_pause"),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = if (playbackState.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                        contentDescription = if (playbackState.isPlaying) "Pause" else "Play",
-                        tint = MaterialTheme.colorScheme.onPrimary,
-                        modifier = Modifier.size(38.dp)
-                    )
-                }
-
-                Box(
-                    modifier = Modifier
-                        .size(52.dp)
-                        .clip(CircleShape)
-                        .background(
-                            if (playbackState.isStopped) MaterialTheme.colorScheme.surfaceVariant
-                            else RoseAccent.copy(alpha = 0.14f)
-                        )
-                        .clickable(onClick = onStop)
-                        .testTag("full_player_stop"),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Stop,
-                        contentDescription = "Stop",
-                        tint = if (playbackState.isStopped) MaterialTheme.colorScheme.onSurfaceVariant else RoseAccent,
-                        modifier = Modifier.size(28.dp)
-                    )
-                }
-
-                IconButton(
-                    onClick = onNext,
-                    modifier = Modifier
-                        .size(52.dp)
-                        .testTag("full_player_next")
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.SkipNext,
-                        contentDescription = "Next",
-                        modifier = Modifier.size(34.dp)
-                    )
-                }
-
-                IconButton(
-                    onClick = onToggleRepeat,
-                    modifier = Modifier.testTag("full_player_repeat")
-                ) {
-                    val repeatIcon = when (playbackState.repeatMode) {
-                        RepeatMode.ONE -> Icons.Rounded.RepeatOne
-                        else -> Icons.Rounded.Repeat
-                    }
-                    val repeatTint = when (playbackState.repeatMode) {
-                        RepeatMode.OFF -> MaterialTheme.colorScheme.onSurfaceVariant
-                        RepeatMode.ALL, RepeatMode.ONE -> PlusBlue
-                    }
-                    Icon(
-                        imageVector = repeatIcon,
-                        contentDescription = "Repeat mode: ${playbackState.repeatMode.name}",
-                        tint = repeatTint
+                        color = primary
                     )
                 }
             }
 
             Spacer(modifier = Modifier.height(18.dp))
 
+            // Glass control deck
             Column(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .liquidGlassSurface(
+                        shape = RoundedCornerShape(28.dp),
+                        strong = true,
+                        elevation = 10.dp
+                    )
+                    .padding(horizontal = 16.dp, vertical = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                FullPlayerSeekSection(
+                    positionFlow = positionFlow,
+                    onSeek = onSeek
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    IconButton(
+                        onClick = onToggleShuffle,
+                        modifier = Modifier.testTag("full_player_shuffle")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Shuffle,
+                            contentDescription = "Shuffle",
+                            tint = if (playbackState.shuffleEnabled) primary else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+
+                    IconButton(
+                        onClick = onPrevious,
+                        modifier = Modifier
+                            .size(50.dp)
+                            .testTag("full_player_prev")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.SkipPrevious,
+                            contentDescription = "Previous",
+                            modifier = Modifier.size(34.dp)
+                        )
+                    }
+
+                    val playInteraction = remember { MutableInteractionSource() }
+                    Box(
+                        modifier = Modifier
+                            .size(72.dp)
+                            .springPressScale(playInteraction, 0.90f)
+                            .shadow(14.dp, CircleShape, ambientColor = primary.copy(alpha = 0.55f))
+                            .clip(CircleShape)
+                            .background(Brush.linearGradient(listOf(primary, secondary)))
+                            .clickable(
+                                interactionSource = playInteraction,
+                                indication = null,
+                                onClick = onTogglePlayPause
+                            )
+                            .testTag("full_player_play_pause"),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = if (playbackState.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                            contentDescription = if (playbackState.isPlaying) "Pause" else "Play",
+                            tint = MaterialTheme.colorScheme.onPrimary,
+                            modifier = Modifier.size(38.dp)
+                        )
+                    }
+
+                    val stopInteraction = remember { MutableInteractionSource() }
+                    Box(
+                        modifier = Modifier
+                            .size(50.dp)
+                            .springPressScale(stopInteraction, 0.90f)
+                            .clip(CircleShape)
+                            .background(
+                                if (playbackState.isStopped) MaterialTheme.colorScheme.surfaceVariant
+                                else extra.dangerColor.copy(alpha = 0.16f)
+                            )
+                            .clickable(
+                                interactionSource = stopInteraction,
+                                indication = null,
+                                onClick = onStop
+                            )
+                            .testTag("full_player_stop"),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Stop,
+                            contentDescription = "Stop",
+                            tint = if (playbackState.isStopped) MaterialTheme.colorScheme.onSurfaceVariant else extra.dangerColor,
+                            modifier = Modifier.size(26.dp)
+                        )
+                    }
+
+                    IconButton(
+                        onClick = onNext,
+                        modifier = Modifier
+                            .size(50.dp)
+                            .testTag("full_player_next")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.SkipNext,
+                            contentDescription = "Next",
+                            modifier = Modifier.size(34.dp)
+                        )
+                    }
+
+                    IconButton(
+                        onClick = onToggleRepeat,
+                        modifier = Modifier.testTag("full_player_repeat")
+                    ) {
+                        val repeatIcon = when (playbackState.repeatMode) {
+                            RepeatMode.ONE -> Icons.Rounded.RepeatOne
+                            else -> Icons.Rounded.Repeat
+                        }
+                        val repeatTint = when (playbackState.repeatMode) {
+                            RepeatMode.OFF -> MaterialTheme.colorScheme.onSurfaceVariant
+                            RepeatMode.ALL, RepeatMode.ONE -> primary
+                        }
+                        Icon(
+                            imageVector = repeatIcon,
+                            contentDescription = "Repeat mode: ${playbackState.repeatMode.name}",
+                            tint = repeatTint
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .liquidGlassSurface(
+                        shape = RoundedCornerShape(22.dp),
+                        strong = false
+                    )
+                    .padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Text(
                     text = "Playback Speed",
                     style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 SpeedAdjustmentBar(
@@ -352,6 +382,7 @@ private fun FullPlayerSeekSection(
     positionFlow: StateFlow<PlaybackPositionState>,
     onSeek: (Long) -> Unit
 ) {
+    val primary = MaterialTheme.colorScheme.primary
     val position by positionFlow.collectAsStateWithLifecycle()
     val duration = position.durationMs.coerceAtLeast(1L)
     var isDragging by remember { mutableStateOf(false) }
@@ -363,40 +394,42 @@ private fun FullPlayerSeekSection(
         (position.currentPositionMs.toFloat() / duration.toFloat()).coerceIn(0f, 1f)
     }
 
-    Slider(
-        value = sliderValue,
-        onValueChange = { fraction ->
-            isDragging = true
-            dragPosition = fraction
-        },
-        onValueChangeFinished = {
-            isDragging = false
-            onSeek((dragPosition * duration).toLong())
-        },
-        colors = SliderDefaults.colors(
-            thumbColor = PlusBlue,
-            activeTrackColor = PlusBlue,
-            inactiveTrackColor = MaterialTheme.colorScheme.surfaceVariant
-        ),
-        modifier = Modifier
-            .fillMaxWidth()
-            .testTag("full_player_seekbar")
-    )
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Slider(
+            value = sliderValue,
+            onValueChange = { fraction ->
+                isDragging = true
+                dragPosition = fraction
+            },
+            onValueChangeFinished = {
+                isDragging = false
+                onSeek((dragPosition * duration).toLong())
+            },
+            colors = SliderDefaults.colors(
+                thumbColor = primary,
+                activeTrackColor = primary,
+                inactiveTrackColor = primary.copy(alpha = 0.16f)
+            ),
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("full_player_seekbar")
+        )
 
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween
-    ) {
-        val displayedPosMs = if (isDragging) (dragPosition * duration).toLong() else position.currentPositionMs
-        Text(
-            text = formatDuration(displayedPosMs),
-            style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Text(
-            text = formatDuration(position.durationMs),
-            style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            val displayedPosMs = if (isDragging) (dragPosition * duration).toLong() else position.currentPositionMs
+            Text(
+                text = formatDuration(displayedPosMs),
+                style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Text(
+                text = formatDuration(position.durationMs),
+                style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
     }
 }
